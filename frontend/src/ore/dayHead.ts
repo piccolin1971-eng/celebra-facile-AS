@@ -101,6 +101,46 @@ function capToken(w: string): string {
   return w.toLowerCase().replace(/(^|['’])([a-zàèéìíîòóùú])/g, (_m, a, c) => a + String(c).toUpperCase());
 }
 
+const WEEKDAY_APOS =
+  /^(lunedi|martedi|mercoledi|giovedi|venerdi)['’]$/i;
+
+function weekdayAccent(w: string): string | null {
+  const m = w.match(WEEKDAY_APOS);
+  if (!m) return null;
+  const map: Record<string, string> = {
+    lunedi: "Lunedì",
+    martedi: "Martedì",
+    mercoledi: "Mercoledì",
+    giovedi: "Giovedì",
+    venerdi: "Venerdì",
+  };
+  return map[m[1].toLowerCase()] || null;
+}
+
+/** Testata CEI: «GIOVEDI' - XXXIV SETTIMANA…» — togli il prefetto feriale e typo noti. */
+const CEI_WEEKDAY_PREFIX =
+  /^(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato)['’]?\s*[-–—]\s*/iu;
+
+export function normalizeHoursBannerInput(raw: string): string {
+  let t = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!t) return t;
+  t = t.replace(/\bOridnario\b/gi, "Ordinario");
+  t = t.replace(CEI_WEEKDAY_PREFIX, "");
+  return t;
+}
+
+/** Ricostruisce il banner CEI da meta in cache (anche formati vecchi su una riga). */
+export function hoursBannerForMeta(meta: Pick<DayHoursMeta, "seasonLine" | "psalterLine">): string {
+  const s = (meta.seasonLine || "").trim();
+  const p = (meta.psalterLine || "").trim();
+  if (!s) return "";
+  if (/^(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato)['’]/iu.test(s) && /settimana del salterio/i.test(s)) {
+    return s;
+  }
+  if (p && !/settimana del salterio/i.test(s)) return `${s} - ${p}`;
+  return s;
+}
+
 /** Titolo liturgico leggibile: niente T.O., niente tutto-maiuscolo CEI. */
 export function formatHourHeadLine(s: string): string {
   let t = String(s || "").replace(/\s+/g, " ").trim();
@@ -110,6 +150,8 @@ export function formatHourHeadLine(s: string): string {
   return t
     .split(" ")
     .map((w, i) => {
+      const wd = weekdayAccent(w);
+      if (wd) return wd;
       const low = w.toLowerCase();
       if (i > 0 && SMALL.has(low)) return low;
       if (isRomanNumeral(w)) return w.toUpperCase();
@@ -157,7 +199,7 @@ export function hourHeadMeta(
   const colorDateISO = hour ? oreLiturgicalColorDateISO(dateISO, hour) : dateISO;
   const colorD = parseLocalDate(colorDateISO);
   const dateLabel = italianDateLabel(d);
-  const title = (hoursBanner || ceiTitle).trim();
+  const title = normalizeHoursBannerInput((hoursBanner || ceiTitle).trim());
   const feast = feastNameFromBanner(title);
   const ranked = /memoria|festa|solennit|commemorazione/i.test(title);
   const to = ordinaryWeekFromText(title);

@@ -25,7 +25,7 @@ import { chromeScale } from "../src/chromeScale";
 import { PinchFontZoom } from "../src/components/PinchFontZoom";
 import { invitatoryBlocks } from "../src/ore/assemble";
 import { DEFAULT_INVIT_ANT, INVIT_PSALM_IDS } from "../src/ore/bundled";
-import { hourHeadMeta } from "../src/ore/dayHead";
+import { hourHeadMeta, hoursBannerForMeta } from "../src/ore/dayHead";
 import { OreBlocksView } from "../src/ore/OreBlocks";
 import { migrateOreBlocks, repairInvocationsFiduciaLead } from "../src/ore/parseHour";
 import { ensureBenediciteNoGloriaRubric } from "../src/ore/benediciteRubric";
@@ -272,13 +272,11 @@ export default function OreLeggi() {
 
   const applyDay = useCallback(
     (day: Awaited<ReturnType<typeof ensureHour>>, media: MediaId, psalm: InvitPsalmId) => {
-      const forHour = hourHeadMeta(dateISO, "", day.meta.seasonLine || "", hour);
-      const vigilEvening = forHour.psalterLine === "Liturgia propria" && (hour === "vespri" || hour === "compieta");
+      const forHour = hourHeadMeta(dateISO, "", hoursBannerForMeta(day.meta), hour);
       setMeta({
         ...day.meta,
-        ...(vigilEvening
-          ? { seasonLine: forHour.seasonLine, psalterLine: forHour.psalterLine }
-          : {}),
+        seasonLine: forHour.seasonLine,
+        psalterLine: forHour.psalterLine,
         colorHex: forHour.colorHex,
       });
       const ant = invitAntText(day);

@@ -10,7 +10,7 @@ import { SettingsTopBarButton } from "../src/components/SettingsTopBarButton";
 import { BrandScreenTitle } from "../src/components/BrandScreenTitle";
 import { italianDateLabel, parseLocalDate, localDateStr } from "../src/dateUtils";
 import { loadDayHours } from "../src/ore/cache";
-import { hourHeadMeta } from "../src/ore/dayHead";
+import { hourHeadMeta, hoursBannerForMeta } from "../src/ore/dayHead";
 import { OreHourHead } from "../src/ore/OreBlocks";
 import { ensureHour } from "../src/ore/scraper";
 import { INDEX_HOURS, hourTitle } from "../src/ore/titles";
@@ -57,10 +57,10 @@ export default function OreIndex() {
         }
         const last = (await AsyncStorage.getItem(LAST_KEY)) || "";
         if (!live) return;
-        const colored = hourHeadMeta(dateISO, "", meta.seasonLine || "", "lodi");
-        setSeasonLine(meta.seasonLine);
-        setPsalterLine(meta.psalterLine);
-        setColorHex(colored.colorHex || meta.colorHex || "#1b5e20");
+        const displayMeta = hourHeadMeta(dateISO, "", hoursBannerForMeta(meta), "lodi");
+        setSeasonLine(displayMeta.seasonLine);
+        setPsalterLine(displayMeta.psalterLine);
+        setColorHex(displayMeta.colorHex || meta.colorHex || "#1b5e20");
         setLastHour(last);
       })();
       return () => {
