@@ -306,6 +306,16 @@ function parseRubricLine(inner: string): OreBlock | null {
   return null;
 }
 
+/** CEI a volte «INTERCESSIONE»; sul cartaceo e in app è sempre «INTERCESSIONI». */
+function normalizeSectionTitles(blocks: OreBlock[]): OreBlock[] {
+  return blocks.map((b) => {
+    if (b.k !== "title") return b;
+    const t = b.text.replace(/\s+/g, " ").trim();
+    if (/^INTERCESSIONE$/i.test(t)) return { ...b, text: "INTERCESSIONI" };
+    return b;
+  });
+}
+
 function normalizeLab(raw: string): string {
   const t = raw
     .replace(new RegExp(JOIN_CROSS_MARK, "g"), "")
@@ -349,7 +359,7 @@ function normalizeGospelCanticleAntLabels(blocks: OreBlock[]): OreBlock[] {
       }
       if (
         blocks[j].k === "title" &&
-        /^(INTERCESSIONI|ORAZIONE|INVOCAZIONI|PREGHIERA)\b/i.test(blocks[j].text)
+        /^(INTERCESSION(?:E|I)?|ORAZIONE|INVOCAZIONI|PREGHIERA)\b/i.test(blocks[j].text)
       ) {
         break;
       }
@@ -1425,10 +1435,10 @@ function rebuildPrecesFromSingleSub(grabbed: OreBlock[], subIdx: number): OreBlo
   if (subBlock.k !== "sub") return null;
   const subRaw = subBlock.text.replace(/\s+/g, " ").trim();
   const split = splitIntroRefrain(subRaw);
-  let intro = introParts.join("\n");
+  let intro = introParts.join(" ").replace(/\s+/g, " ").trim();
   const lead = split.intro.replace(/\s+/g, " ").trim();
   if (lead && lead !== subRaw) {
-    intro = intro ? `${intro}\n${lead}` : lead;
+    intro = intro ? `${intro} ${lead}`.replace(/\s+/g, " ").trim() : lead;
   } else if (!intro && lead) intro = lead;
   let refrain = split.refrain.replace(/\s+/g, " ").trim();
   if (!refrain) refrain = responseFromSub(subRaw, "");
@@ -1677,7 +1687,7 @@ function applyTonePhrases(blocks: OreBlock[]): OreBlock[] {
   for (let i = 0; i < src.length; i++) {
     const b = src[i];
     out.push(b);
-    if (b.k !== "title" || !/^(INVOCAZIONI|INTERCESSIONI)\b/i.test(b.text)) continue;
+    if (b.k !== "title" || !/^(INVOCAZIONI|INTERCESSION(?:E|I)?)\b/i.test(b.text)) continue;
 
     let j = i + 1;
     const rebuiltAll: OreBlock[] = [];
@@ -2329,12 +2339,14 @@ function normalizeReadingHeads(blocks: OreBlock[]): OreBlock[] {
 
 /** Riesegue la normalizzazione letture Ufficio (cache salvata prima dei blocchi readHead). */
 export function migrateOreBlocks(blocks: OreBlock[]): OreBlock[] {
-  return ensureBenediciteNoGloriaRubric(
-    reorderReadingHeads(
-      splitEmbeddedReadingRefs(
-        splitEmbeddedReadingEditions(
-          normalizeReadingHeads(
-            applyTonePhrases(repositionPatristicThemeSub(blocks.slice())),
+  return normalizeSectionTitles(
+    ensureBenediciteNoGloriaRubric(
+      reorderReadingHeads(
+        splitEmbeddedReadingRefs(
+          splitEmbeddedReadingEditions(
+            normalizeReadingHeads(
+              applyTonePhrases(repositionPatristicThemeSub(blocks.slice())),
+            ),
           ),
         ),
       ),
@@ -2695,7 +2707,7 @@ export function parseHourHtml(html: string, hour: OreHourId | MediaId, dateISO?:
       if (isOrElseRubric(t)) {
         blocks.push({ k: "omit", text: normalizeOrElseText(t) });
       } else if (
-        /^(ORAZIONE|INVOCAZIONI|INTERCESSIONI|LETTURA(?:\s+BREVE)?|RESPONSORIO(?:\s+BREVE)?|TE DEUM|PREGHIERA)\b/i.test(
+        /^(ORAZIONE|INVOCAZIONI|INTERCESSION(?:E|I)?|LETTURA(?:\s+BREVE)?|RESPONSORIO(?:\s+BREVE)?|TE DEUM|PREGHIERA)\b/i.test(
           t,
         )
       ) {

@@ -92,6 +92,8 @@ type HourPatch = Partial<Record<OreHourId | MediaId, ParsedHour>> & {
   invitAnt?: string;
   invitFetched?: boolean;
   hoursBanner?: string;
+  /** Banner CEI del giorno festivo (primi vespri/compieta): solo per la testata, non sovrascrive il meta del sabato. */
+  hoursBannerForLiturgy?: string;
 };
 
 function hourHasContent(parsed: ParsedHour | undefined | null): boolean {
@@ -151,8 +153,9 @@ async function fetchHourPatch(dateISO: string, hour: OreHourId): Promise<HourPat
   const patch = await enrichLatinHymns(await ingestHtml(hour, html, dateISO), dateISO);
   // Banner del giorno festivo non deve sovrascrivere il meta della sera di calendario.
   if (fetchISO !== dateISO) {
+    const festiveBanner = patch.hoursBanner;
     const { hoursBanner: _b, ...rest } = patch;
-    return rest;
+    return festiveBanner ? { ...rest, hoursBannerForLiturgy: festiveBanner } : rest;
   }
   return patch;
 }
@@ -349,7 +352,7 @@ export async function fetchDayHours(dateISO: string, ceiTitle = ""): Promise<Day
     if (p.invitFetched) invitFetched = true;
     if (p.invitAnt) invitAnt = p.invitAnt;
     if (p.hoursBanner && !hoursBanner) hoursBanner = p.hoursBanner;
-    const { invitAnt: _a, invitFetched: _f, hoursBanner: _b, ...rest } = p;
+    const { invitAnt: _a, invitFetched: _f, hoursBanner: _b, hoursBannerForLiturgy: _l, ...rest } = p;
     hours = mergeHourMaps(hours, rest as Partial<Record<OreHourId | MediaId, ParsedHour>>);
   }
   return mergeDayHours(
@@ -396,13 +399,14 @@ export async function ensureHour(
       }
       const enriched = await enrichLatinHymns(migrated, dateISO);
       if (hymnFingerprint(enriched) === hymnFingerprint(migrated) && !ufficioMigrated) return existing;
-      const { invitAnt: _a, invitFetched: _f, hoursBanner: _b, ...hourMap } = enriched;
+      const { invitAnt: _a, invitFetched: _f, hoursBanner: _b, hoursBannerForLiturgy: _l, ...hourMap } = enriched;
       return mergeDayHours(dateISO, { hours: hourMap }, ceiTitle);
     }
   }
   const patch = await withLdoFallback(hour, await fetchHourPatch(dateISO, hour), dateISO);
-  const { invitAnt, invitFetched, hoursBanner, ...hourMap } = patch;
+  const { invitAnt, invitFetched, hoursBanner, hoursBannerForLiturgy, ...hourMap } = patch;
   const prevHours = existing?.hours || {};
+  const liturgyBanner = hoursBanner || hoursBannerForLiturgy || "";
   return mergeDayHours(
     dateISO,
     {
@@ -412,7 +416,7 @@ export async function ensureHour(
       ),
       ...(invitAnt !== undefined ? { invitAnt } : {}),
       ...(invitFetched ? { invitFetched: true } : {}),
-      meta: hourHeadMeta(dateISO, ceiTitle, hoursBanner || ""),
+      meta: hourHeadMeta(dateISO, ceiTitle, liturgyBanner, hour),
     },
     ceiTitle,
   );

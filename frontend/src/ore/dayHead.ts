@@ -1,4 +1,4 @@
-import { getLiturgicalSeason } from "../liturgicalDates";
+import { getLiturgicalSeason, numberedSeasonSundayTitle } from "../liturgicalDates";
 import { italianDateLabel, parseLocalDate } from "../dateUtils";
 import { calculateLiturgicalColor, getSaintsForDate, LITURGICAL_COLOR_HEX } from "../saintsCalendar";
 import { oreLiturgicalColorDateISO } from "./liturgicalColorDate";
@@ -152,9 +152,9 @@ export function formatHourHeadLine(s: string): string {
     .map((w, i) => {
       const wd = weekdayAccent(w);
       if (wd) return wd;
+      if (isRomanNumeral(w)) return w.toUpperCase();
       const low = w.toLowerCase();
       if (i > 0 && SMALL.has(low)) return low;
-      if (isRomanNumeral(w)) return w.toUpperCase();
       return capToken(w);
     })
     .join(" ");
@@ -217,8 +217,19 @@ export function hourHeadMeta(
     seasonLine = title.replace(/\s+/g, " ");
     if (seasonLine.length > 80) seasonLine = title.slice(0, 80);
   } else {
-    const seasonName = getLiturgicalSeason(d).season;
-    seasonLine = seasonName === "Tempo Ordinario" ? "Tempo Ordinario" : seasonName;
+    const liturgicalD = colorDateISO !== dateISO ? colorD : d;
+    const numbered = colorDateISO !== dateISO ? numberedSeasonSundayTitle(colorD) : null;
+    if (numbered) {
+      seasonLine = numbered;
+    } else {
+      const seasonName = getLiturgicalSeason(liturgicalD).season;
+      seasonLine = seasonName === "Tempo Ordinario" ? "Tempo Ordinario" : seasonName;
+    }
+  }
+
+  if (!psalterLine && colorDateISO !== dateISO && /domenica\s+(I{1,3}|IV)\s+di\s+avvento/i.test(seasonLine)) {
+    const m = seasonLine.match(/domenica\s+(I{1,3}|IV)\s+di\s+avvento/i);
+    if (m) psalterLine = `${m[1].toUpperCase()} settimana del salterio`;
   }
 
   if (!psalterLine && to) {

@@ -26,6 +26,7 @@ import { PinchFontZoom } from "../src/components/PinchFontZoom";
 import { invitatoryBlocks } from "../src/ore/assemble";
 import { DEFAULT_INVIT_ANT, INVIT_PSALM_IDS } from "../src/ore/bundled";
 import { hourHeadMeta, hoursBannerForMeta } from "../src/ore/dayHead";
+import { isFirstVespersEve } from "../src/ore/titles";
 import { OreBlocksView } from "../src/ore/OreBlocks";
 import { migrateOreBlocks, repairInvocationsFiduciaLead } from "../src/ore/parseHour";
 import { ensureBenediciteNoGloriaRubric } from "../src/ore/benediciteRubric";
@@ -272,7 +273,15 @@ export default function OreLeggi() {
 
   const applyDay = useCallback(
     (day: Awaited<ReturnType<typeof ensureHour>>, media: MediaId, psalm: InvitPsalmId) => {
-      const forHour = hourHeadMeta(dateISO, "", hoursBannerForMeta(day.meta), hour);
+      const d = parseLocalDate(dateISO);
+      const skipDayBanner =
+        (hour === "vespri" || hour === "compieta") && isFirstVespersEve(d);
+      const forHour = hourHeadMeta(
+        dateISO,
+        "",
+        skipDayBanner ? "" : hoursBannerForMeta(day.meta),
+        hour,
+      );
       setMeta({
         ...day.meta,
         seasonLine: forHour.seasonLine,
@@ -293,10 +302,7 @@ export default function OreLeggi() {
         setError(parsed?.error || "Testo non disponibile. Connettiti o scarica 10 giorni dalla Home.");
         return;
       }
-      const raw =
-        hour === "ufficio"
-          ? repairInvocationsFiduciaLead(migrateOreBlocks(parsed.blocks))
-          : repairInvocationsFiduciaLead(parsed.blocks);
+      const raw = repairInvocationsFiduciaLead(migrateOreBlocks(parsed.blocks));
       setBlocks(ensureBenediciteNoGloriaRubric(raw));
       setError(parsed.error || "");
     },

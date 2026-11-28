@@ -259,7 +259,7 @@ export function OreBlocksView({
       />
       {afterHourHead}
       {blocks.map((b, i) => {
-        if (b.k === "title" && /^(INVOCAZIONI|INTERCESSIONI)\b/i.test(b.text)) {
+        if (b.k === "title" && /^(INVOCAZIONI|INTERCESSION(?:E|I)?)\b/i.test(b.text)) {
           inPrecesSection = true;
           inPreces = false;
         } else if (inPrecesSection && b.k === "title") {
