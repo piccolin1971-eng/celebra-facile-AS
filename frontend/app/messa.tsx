@@ -67,6 +67,7 @@ import {
 } from "../src/liturgyTypography";
 import peFullData from "../src/data/eucharisticPrayersFull.json";
 import {
+  normalizeSalmoResponsorialForCelebration,
   renderSalmoResponsorialText,
   renderOrazionaleOrFedeliText,
 } from "../src/responsorialRendering";
@@ -1514,7 +1515,15 @@ export default function MessaScreen() {
       <View style={styles.readingBlock} testID={`reading-${type}`}>
         <R kind={titleKind}>{titleOverride || r.title}</R>
         {r.reference ? <R kind="rubric">{r.reference}</R> : null}
-        {type === "salmo" ? renderSalmoText(r.text) : <R kind={bodyKind}>{r.text}</R>}
+        {type === "salmo" && r.subtitle ? <R kind="rubric">{r.subtitle}</R> : null}
+        {type === "salmo"
+          ? renderSalmoText(
+              (() => {
+                const { opening, body } = normalizeSalmoResponsorialForCelebration(r.text);
+                return opening ? `R. ${opening}\n\n${body}`.trim() : r.text;
+              })(),
+            )
+          : <R kind={bodyKind}>{r.text}</R>}
       </View>
     );
   };

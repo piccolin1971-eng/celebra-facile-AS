@@ -234,7 +234,9 @@ function layoutIssues(iso: string, hour: string, blocks: OreBlock[]): string[] {
     const advent = firstAdventSunday(date.getFullYear()).getTime();
     const t = date.getTime();
     if (t >= advent && t < new Date(date.getFullYear(), 11, 25).getTime()) {
-      if (!firsts.some((f) => /Alma Redemptoris/i.test(f))) out.push("missing-alma-advent");
+      if (!firsts.some((f) => /Alma Redemptoris|O santa Madre del Redentore/i.test(f))) {
+        out.push("missing-alma-advent");
+      }
     }
     if (t >= new Date(date.getFullYear(), 11, 25).getTime() && t <= new Date(date.getFullYear(), 0, 2).getTime()) {
       if (!firsts.some((f) => /Alma Redemptoris|Ave Regina/i.test(f))) out.push("marian-post-natale");

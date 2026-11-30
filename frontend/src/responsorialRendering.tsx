@@ -56,6 +56,39 @@ function stripRespSuffixFromStanza(para: string, refrainKey: string): string {
   return cleaned;
 }
 
+/**
+ * CEI mette due ritornelli («Oppure») prima del corpo; il corpo usa R. a fine strofa.
+ * Per la celebrazione principale teniamo il primo ritornello + strofe; l’altro è opzionale.
+ */
+export function normalizeSalmoResponsorialForCelebration(text: string): {
+  opening: string;
+  body: string;
+  altOpening?: string;
+} {
+  const t = text.replace(/\r\n/g, "\n").trim();
+  if (!/\boppure\b/i.test(t)) {
+    return { opening: "", body: t };
+  }
+  const parts = t
+    .split(/(?:^|\n)\s*oppure\s*:?\s*\n?/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length < 2) {
+    return { opening: "", body: t };
+  }
+  const firstBlock = parts[0];
+  const firstLine = firstBlock.split("\n").find((l) => /^\s*R\./i.test(l));
+  const opening = (firstLine || firstBlock).replace(STRIP_RESP_PREFIX, "").trim();
+  let rest = parts[1];
+  let altOpening: string | undefined;
+  const altLine = rest.match(/^\s*R\.\s*([^\n]+)\n+/i);
+  if (altLine) {
+    altOpening = altLine[1].trim();
+    rest = rest.slice(altLine[0].length).trim();
+  }
+  return { opening, body: rest, altOpening };
+}
+
 function splitSalmoParagraphs(text: string): string[] {
   const normalized = normalizeRespText(text);
   const byBlank = normalized

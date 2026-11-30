@@ -1817,6 +1817,14 @@ function mergeSplitHemistichStanzas(blocks: OreBlock[]): OreBlock[] {
   return out;
 }
 
+/** Rubriche «Ant.» vuote tra i salmi dell’invitatorio (solo ripetizione): non mostrarle. */
+function dropRepeatAntiphonRubrics(blocks: OreBlock[]): OreBlock[] {
+  return blocks.filter((b) => {
+    if (b.k !== "rubric" || !/ant/i.test(b.lab)) return true;
+    return !!(b.text || "").trim();
+  });
+}
+
 function attachOrphanAntiphonText(blocks: OreBlock[]): OreBlock[] {
   const out: OreBlock[] = [];
   for (let i = 0; i < blocks.length; i++) {
@@ -2784,6 +2792,7 @@ export function parseHourHtml(html: string, hour: OreHourId | MediaId, dateISO?:
         mergeResponsoryColumnWraps(
         mergeRubricPrefixLines(
           attachJoinCrossBeforePsalmHead(
+            dropRepeatAntiphonRubrics(
             attachOrphanAntiphonText(
               mergeSplitHemistichStanzas(
               scrubLoneParenLines(
@@ -2800,6 +2809,7 @@ export function parseHourHtml(html: string, hour: OreHourId | MediaId, dateISO?:
                 }),
               ),
               ),
+            ),
             ),
           ),
         ),

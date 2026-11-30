@@ -246,6 +246,24 @@
       "date": "12-12",
       "title": "Beata Vergine Maria di Guadalupe",
       "custom": false
+    },
+    {
+      "id": "damaso-i",
+      "date": "12-11",
+      "title": "San Damaso I, papa",
+      "custom": false
+    },
+    {
+      "id": "pietro-canisio",
+      "date": "12-21",
+      "title": "San Pietro Canisio, presbitero e dottore della Chiesa",
+      "custom": false
+    },
+    {
+      "id": "giovanni-da-kety",
+      "date": "12-23",
+      "title": "San Giovanni da Kety, presbitero",
+      "custom": false
     }
   ]
 }

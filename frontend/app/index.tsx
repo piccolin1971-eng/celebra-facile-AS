@@ -266,17 +266,20 @@ export default function Home() {
     (eveningCtx
       ? ceiDayTitle || "Messa del giorno di calendario"
       : calendarDayFallbackTitle);
+  const selectedStripCeiColor = stripCeiMeta[selectedDateISO]?.liturgicalColor?.trim() || "";
   const calendarBannerColor = homeBannerLiturgicalColor(
     selectedDate,
     "calendar_day",
     eveningCtx,
     calendarBannerTitle,
+    selectedStripCeiColor || undefined,
   );
   const calendarLiturgicalColor = homeBannerLiturgicalColor(
     selectedDate,
     activeCelebrateMode,
     eveningCtx,
     bannerTitle,
+    selectedStripCeiColor || undefined,
   );
   const optionalSaintColor = optionalSaintHomeLiturgicalColor(optionalSaintHome);
   const optionalLineSwitchSubtitles = useMemo(() => {

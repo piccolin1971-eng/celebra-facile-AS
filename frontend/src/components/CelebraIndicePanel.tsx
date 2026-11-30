@@ -198,11 +198,14 @@ export function CelebraIndicePanel({
       );
       if (!hasObligatory) rawTitle = "";
     }
+    const scrapedColor =
+      typeof liturgy?.liturgical_color === "string" ? liturgy.liturgical_color.trim() : "";
     const liturgicalColor = homeBannerLiturgicalColor(
       date,
       "calendar_day",
       null,
       rawTitle,
+      scrapedColor || undefined,
     );
     const parsed = parseBannerCelebration(
       rawTitle || undefined,

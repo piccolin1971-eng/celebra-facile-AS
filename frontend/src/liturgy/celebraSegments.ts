@@ -13,7 +13,7 @@ import { pushPrefaceDialogues } from "./prefaceIntro";
 import peFullData from "../data/eucharisticPrayersFull.json";
 import { buildPeTextEngineChunks } from "../peEngineSegments";
 import { DEFAULT_CONGEDO_ID } from "../massSession";
-import { buildSalmoBlocks } from "../responsorialRendering";
+import { buildSalmoBlocks, normalizeSalmoResponsorialForCelebration } from "../responsorialRendering";
 import { isBibleSiglaLine } from "../liturgyScraper";
 
 export type SegKind =
@@ -441,8 +441,19 @@ export function buildSegments(args: BuildArgs): Segment[] {
     if (!r || !r.text) return;
     push(titleKind, titleOverride || r.title);
     if (type === "salmo") {
-      for (const block of buildSalmoBlocks(r.text)) {
+      const cite = (r.subtitle || "").trim();
+      if (cite) push("readingRef", cite);
+      const { opening, body, altOpening } = normalizeSalmoResponsorialForCelebration(r.text);
+      const salmoSource = opening
+        ? `R. ${opening}\n\n${body}`.trim()
+        : body || r.text;
+      for (const block of buildSalmoBlocks(salmoSource)) {
         out.push({ kind: "salmo", text: block.text, salmoPart: block.kind });
+      }
+      if (altOpening) {
+        sp();
+        push("rubric", "oppure");
+        out.push({ kind: "salmo", text: altOpening, salmoPart: "opening" });
       }
     } else {
       const { long, short } = splitFormaBreve(r.text);
@@ -881,10 +892,10 @@ export function buildSegments(args: BuildArgs): Segment[] {
   if (com) {
     for (const s of com.sections.slice(2)) addSection(s, { skipRubric: true });
   }
+  addReading("antifona_comunione", "antifonaTitle", "Antifona alla Comunione");
 
   // ===== DOPO LA COMUNIONE / FINE (macro-pagina indice) =====
   push("sectionTitleBreak", "Dopo la Comunione / Fine");
-  addReading("antifona_comunione", "antifonaTitle", "Antifona alla Comunione");
   addReading("dopo_comunione", "orazioneTitle");
 
   // ===== RITI DI CONCLUSIONE (stessa macro-pagina di Dopo la Comunione) =====

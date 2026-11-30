@@ -36,6 +36,7 @@ export function homeBannerLiturgicalColor(
   mode: CelebrationMode,
   eveningCtx: MassEveningChoiceContext | null,
   liturgyTitle: string,
+  scrapedColorRaw?: string,
 ): string {
   const eveningNonCalendar = eveningCtx && mode !== "calendar_day";
   const colorDate = eveningNonCalendar
@@ -48,7 +49,13 @@ export function homeBannerLiturgicalColor(
     mode,
     eveningCtx,
   );
-  return resolveLiturgicalColorForDay(colorDate, season, saints, title).color;
+  return resolveLiturgicalColorForDay(
+    colorDate,
+    season,
+    saints,
+    title,
+    scrapedColorRaw,
+  ).color;
 }
 
 function normalizeBannerTitle(s: string): string {
@@ -444,8 +451,7 @@ export function homeStripDayMeta(
   const scrapedColor = (ceiLiturgicalColor || "").trim();
   const liturgicalColor =
     optionalSaintOverlay?.liturgicalColor?.trim() ||
-    scrapedColor ||
-    homeBannerLiturgicalColor(date, "calendar_day", null, rawTitle);
+    homeBannerLiturgicalColor(date, "calendar_day", null, rawTitle, scrapedColor || undefined);
 
   if (optionalSaintOverlay?.subtitle?.trim()) {
     const subtitle =

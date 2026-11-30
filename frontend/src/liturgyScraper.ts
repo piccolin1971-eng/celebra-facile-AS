@@ -171,7 +171,7 @@ function stripTags(html: string, insertNewlines = true): string {
   let s = html;
   // Converte <br> e blocchi in newline
   if (insertNewlines) {
-    s = s.replace(/<br\s*\/?>/gi, "\n");
+    s = s.replace(/<br[^>]*\/?>/gi, "\n");
     s = s.replace(/<\/(p|div|li|h[1-6]|section|article)>/gi, "\n");
     s = s.replace(/<(p|div|li|h[1-6]|section|article)[^>]*>/gi, "\n");
   }
@@ -517,7 +517,14 @@ function extractSections(html: string): Array<{ title: string; subtitle: string;
     const subMatch = afterTitle.match(
       /<h3[^>]*class="[^"]*cci-liturgia-giorno-section-subtitle[^"]*"[^>]*>([\s\S]*?)<\/h3>/i,
     );
-    const subtitle = subMatch ? cleanText(stripTags(subMatch[1])) : "";
+    const versettoMatch = afterTitle.match(
+      /<p[^>]*class="[^"]*cci-liturgia-giorno-section-versetto[^"]*"[^>]*>([\s\S]*?)<\/p>/i,
+    );
+    const subtitle = subMatch
+      ? cleanText(stripTags(subMatch[1]))
+      : versettoMatch
+        ? cleanText(stripTags(versettoMatch[1]))
+        : "";
     const body = cleanText(stripTags(divMatch[1]));
     if (title && body) sections.push({ title, subtitle, body });
   }

@@ -3,7 +3,7 @@
  * Salva su AsyncStorage le letture scaricate, così l'app funziona anche senza rete.
  *
  * Struttura in AsyncStorage:
- *   messale_liturgy_v4_<YYYY-MM-DD>    → JSON della liturgia completa
+ *   messale_liturgy_v5_<YYYY-MM-DD>    → JSON della liturgia completa
  *   messale_liturgy_index              → array di date cached + timestamp
  *   messale_static_cache               → { order, fixedParts, prefaces, eucharisticPrayers,
  *                                          mysteryAcclamations, solemnBlessings, votiveMasses, timestamp }
@@ -13,7 +13,8 @@ import { localDateStr } from "./dateUtils";
 import type { CelebrationMode } from "./massSession";
 import type { CeiMassFormula } from "./liturgyScraper";
 
-const LITURGY_PREFIX = "messale_liturgy_v4_";
+const LITURGY_PREFIX = "messale_liturgy_v5_";
+const LITURGY_PREFIX_LEGACY = "messale_liturgy_v4_";
 const INDEX_KEY = "messale_liturgy_index";
 const STATIC_KEY = "messale_static_cache";
 
@@ -31,6 +32,18 @@ function liturgyStorageKey(
 
 function optionalSaintLiturgyStorageKey(date: string, saintId: string): string {
   return `${LITURGY_PREFIX}${date}_opt_${saintId}`;
+}
+
+function legacyLiturgyStorageKey(
+  date: string,
+  mode: CelebrationMode = "calendar_day",
+  formula?: CeiMassFormula,
+): string {
+  if (mode === "calendar_day") {
+    if (formula && formula !== 1) return `${LITURGY_PREFIX_LEGACY}${date}_m${formula}`;
+    return `${LITURGY_PREFIX_LEGACY}${date}`;
+  }
+  return `${LITURGY_PREFIX_LEGACY}${date}_${mode}`;
 }
 
 export async function saveOptionalSaintLiturgy(
@@ -147,9 +160,10 @@ export async function loadLiturgy(
   formula?: CeiMassFormula,
 ): Promise<any | null> {
   try {
-    let raw = await AsyncStorage.getItem(liturgyStorageKey(date, mode, formula));
-    if (!raw && mode === "calendar_day" && (!formula || formula === 1)) {
-      raw = await AsyncStorage.getItem(`${LITURGY_PREFIX}${date}`);
+    const key = liturgyStorageKey(date, mode, formula);
+    let raw = await AsyncStorage.getItem(key);
+    if (!raw) {
+      raw = await AsyncStorage.getItem(legacyLiturgyStorageKey(date, mode, formula));
     }
     if (!raw) return null;
     return JSON.parse(raw);
