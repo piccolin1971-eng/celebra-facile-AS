@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, View, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, Text, View, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import type { AppFontWeight } from "../fontFamily";
 import type { OreBlock, DayHoursMeta } from "./types";
 import { formatHourHeadLine } from "./dayHead";
@@ -13,6 +13,9 @@ const CITE = "#8a9688";
 const TONE_REFRAIN = "#c4b06a";
 const FONT = "LibreBaskerville_400Regular";
 const FONT_IT = "LibreBaskerville_400Regular_Italic";
+
+/** Android: Text fratelli prima di *† tagliano l’ultima parola; «simple» sul contenitore non basta sempre. */
+const ANDROID_TEXT_WRAP = Platform.OS === "android" ? ({ textBreakStrategy: "simple" as const } as const) : {};
 
 type Props = {
   blocks: OreBlock[];
@@ -128,12 +131,10 @@ function LitLine({
   const rest = lab ? core.slice(lab[0].length) : core;
   const pad = hangPad(body.fontSize, hang || 0);
   const useResponseBullet = responseBullet && lab?.[1] === "—";
-  // Android, con *† in un Text annidato, taglia l’ultima parola della riga («della» | «giustizia»).
-  const breakStrategy = "simple" as const;
   if (useResponseBullet) {
     const bulletSize = Math.round(body.fontSize * 1.24 * 0.85);
     return (
-      <Text style={[body, pad]} textBreakStrategy={breakStrategy}>
+      <Text style={[body, pad, ANDROID_TEXT_WRAP]}>
         <Text
           style={[
             rubricStyle(body.fontSize, rubricColor),
@@ -152,9 +153,11 @@ function LitLine({
     );
   }
   return (
-    <Text style={[body, pad]} textBreakStrategy={breakStrategy}>
+    <Text style={[body, pad, ANDROID_TEXT_WRAP]}>
       {lab ? (
-        <Text style={rubricStyle(body.fontSize, rubricColor)}>{lab[1].replace(/\s+$/, "")} </Text>
+        <Text style={rubricStyle(body.fontSize, rubricColor)} {...ANDROID_TEXT_WRAP}>
+          {lab[1].replace(/\s+$/, "")}{" "}
+        </Text>
       ) : null}
       {colorStars(rest, body, rubricColor, goldColor)}
       {ant ? <Text style={rubricStyle(body.fontSize, rubricColor)}> (Ant.).</Text> : null}
@@ -169,6 +172,42 @@ function rubricStyle(fontSize: number, rubricColor: string) {
     fontSize,
     fontWeight: "700" as const,
   };
+}
+
+function isLitMark(p: string): boolean {
+  return p === "*" || p === "†" || p === JOIN_CROSS_MARK;
+}
+
+function litMarkNode(
+  mark: string,
+  body: { fontFamily: string; fontSize: number; lineHeight?: number },
+  rubricColor: string,
+  goldColor: string,
+) {
+  if (mark === JOIN_CROSS_MARK) {
+    return (
+      <Text
+        style={{
+          color: goldColor,
+          fontFamily: body.fontFamily,
+          fontSize: body.fontSize,
+          lineHeight: body.lineHeight,
+          fontWeight: "700",
+        }}
+        {...ANDROID_TEXT_WRAP}
+      >
+        †
+      </Text>
+    );
+  }
+  return (
+    <Text
+      style={[rubricStyle(body.fontSize, rubricColor), body.lineHeight ? { lineHeight: body.lineHeight } : null]}
+      {...ANDROID_TEXT_WRAP}
+    >
+      {mark}
+    </Text>
+  );
 }
 
 function colorStars(
@@ -188,27 +227,35 @@ function colorStars(
     fontSize: body.fontSize,
     lineHeight: body.lineHeight,
   };
-  return parts.map((p, i) => {
-    if (p === JOIN_CROSS_MARK) {
-      return (
-        <Text key={i} style={{ color: goldColor, fontFamily: body.fontFamily, fontSize: body.fontSize, lineHeight: body.lineHeight, fontWeight: "700" }}>
-          †
-        </Text>
+  const nodes: React.ReactNode[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (isLitMark(p)) {
+      nodes.push(
+        React.cloneElement(litMarkNode(p, body, rubricColor, goldColor) as React.ReactElement, {
+          key: i,
+        }),
       );
+      continue;
     }
-    if (p === "*" || p === "†") {
-      return (
-        <Text key={i} style={[rubricStyle(body.fontSize, rubricColor), body.lineHeight ? { lineHeight: body.lineHeight } : null]}>
+    const next = parts[i + 1];
+    if (next && isLitMark(next)) {
+      nodes.push(
+        <Text key={i} style={wordStyle} {...ANDROID_TEXT_WRAP}>
           {p}
-        </Text>
+          {litMarkNode(next, body, rubricColor, goldColor)}
+        </Text>,
       );
+      i++;
+      continue;
     }
-    return (
-      <Text key={i} style={wordStyle}>
+    nodes.push(
+      <Text key={i} style={wordStyle} {...ANDROID_TEXT_WRAP}>
         {p}
-      </Text>
+      </Text>,
     );
-  });
+  }
+  return nodes;
 }
 
 export function OreBlocksView({
@@ -496,9 +543,15 @@ function renderBlock(
   }
   if (b.k === "rubric") {
     return (
-      <Text key={i} style={[body, { marginTop: em(0.45), marginBottom: em(0.35) }]} textBreakStrategy="simple">
-        {b.lab ? <Text style={rubricStyle(fontSize, rubricColor)}>{b.lab} </Text> : null}
-        <Text style={body} textBreakStrategy="simple">{colorStars(b.text, body, rubricColor, goldColor)}</Text>
+      <Text key={i} style={[body, { marginTop: em(0.45), marginBottom: em(0.35) }, ANDROID_TEXT_WRAP]}>
+        {b.lab ? (
+          <Text style={rubricStyle(fontSize, rubricColor)} {...ANDROID_TEXT_WRAP}>
+            {b.lab}{" "}
+          </Text>
+        ) : null}
+        <Text style={body} {...ANDROID_TEXT_WRAP}>
+          {colorStars(b.text, body, rubricColor, goldColor)}
+        </Text>
       </Text>
     );
   }
