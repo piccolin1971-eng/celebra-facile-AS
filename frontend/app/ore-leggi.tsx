@@ -279,7 +279,7 @@ export default function OreLeggi() {
       const forHour = hourHeadMeta(
         dateISO,
         "",
-        skipDayBanner ? "" : hoursBannerForMeta(day.meta),
+        skipDayBanner ? "" : day.meta.ceiBanner || hoursBannerForMeta(day.meta),
         hour,
       );
       setMeta({

@@ -1,6 +1,7 @@
 import { getLiturgicalSeason, numberedSeasonSundayTitle } from "../liturgicalDates";
 import { italianDateLabel, parseLocalDate } from "../dateUtils";
 import { calculateLiturgicalColor, getSaintsForDate, LITURGICAL_COLOR_HEX } from "../saintsCalendar";
+import { celebrationTitlesMatch } from "../liturgicalColorUtils";
 import { oreLiturgicalColorDateISO } from "./liturgicalColorDate";
 import { getVigilEveContext } from "../vigilCatalog";
 import type { DayHoursMeta, OreHourId } from "./types";
@@ -189,6 +190,54 @@ function feastNameFromBanner(title: string): string {
   return head.replace(/\s+/g, " ").trim();
 }
 
+function adventWeekFromText(text: string): string {
+  const m = text.match(/\b(I{1,3}|IV)\s+settimana\s+di\s+avvento/i);
+  return m ? `${m[1].toUpperCase()} settimana di Avvento` : "";
+}
+
+/** Toglie dal titolo la ripetizione «I settimana del salterio» già sulla seconda riga. */
+function stripTrailingPsalter(seasonLine: string, psalterLine: string): string {
+  if (!seasonLine || !psalterLine) return seasonLine;
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  if (norm(seasonLine) === norm(psalterLine)) return "";
+  const parts = seasonLine.split(/\s+[-–—]\s+/).map((p) => p.trim()).filter(Boolean);
+  const kept = parts.filter((p) => !/settimana del salterio/i.test(p));
+  return kept.length ? kept.join(" - ") : "";
+}
+
+function oreHeadLiturgicalColor(
+  colorD: Date,
+  season: ReturnType<typeof getLiturgicalSeason>,
+  title: string,
+  feast: string,
+  ranked: boolean,
+  vigilTitle: string | null,
+  seasonLine: string,
+) {
+  if (vigilTitle) {
+    return calculateLiturgicalColor(season, getSaintsForDate(colorD), vigilTitle, colorD);
+  }
+  if (ranked && feast && /memoria/i.test(title) && !/facoltativa/i.test(title)) {
+    const saints = getSaintsForDate(colorD);
+    let entry = saints.find((s) => celebrationTitlesMatch(feast, s.title));
+    if (
+      !entry &&
+      saints.length === 1 &&
+      (saints[0].rank === "memoria_obbligatoria" || saints[0].rank === "memoria_facoltativa")
+    ) {
+      entry = saints[0];
+    }
+    if (entry?.color) {
+      return {
+        color: entry.color,
+        color_hex: LITURGICAL_COLOR_HEX[entry.color] || season.color_hex,
+      };
+    }
+  }
+  const colorTitle = ranked && feast ? feast : title || seasonLine;
+  return calculateLiturgicalColor(season, getSaintsForDate(colorD), colorTitle, colorD);
+}
+
 export function hourHeadMeta(
   dateISO: string,
   ceiTitle = "",
@@ -199,7 +248,8 @@ export function hourHeadMeta(
   const colorDateISO = hour ? oreLiturgicalColorDateISO(dateISO, hour) : dateISO;
   const colorD = parseLocalDate(colorDateISO);
   const dateLabel = italianDateLabel(d);
-  const title = normalizeHoursBannerInput((hoursBanner || ceiTitle).trim());
+  const rawBanner = (hoursBanner || ceiTitle).trim();
+  const title = normalizeHoursBannerInput(rawBanner);
   const feast = feastNameFromBanner(title);
   const ranked = /memoria|festa|solennit|commemorazione/i.test(title);
   const to = ordinaryWeekFromText(title);
@@ -237,6 +287,23 @@ export function hourHeadMeta(
     psalterLine = `${ROMAN_OUT[p]} settimana del salterio`;
   }
 
+  const adventLine = adventWeekFromText(title);
+  if (adventLine && psalterLine && !(ranked && feast)) {
+    seasonLine = adventLine;
+  } else if (psalterLine && seasonLine) {
+    seasonLine = stripTrailingPsalter(seasonLine, psalterLine);
+  }
+  if (!seasonLine && psalterLine) {
+    if (adventLine) {
+      seasonLine = adventLine;
+    } else {
+      const liturgicalD = colorDateISO !== dateISO ? colorD : d;
+      seasonLine =
+        numberedSeasonSundayTitle(liturgicalD) ||
+        getLiturgicalSeason(liturgicalD).season;
+    }
+  }
+
   // Primi vespri: la testata e il colore sono della solennità che inizia.
   const vigil =
     hour === "vespri" || hour === "compieta" ? getVigilEveContext(d) : null;
@@ -246,11 +313,14 @@ export function hourHeadMeta(
   }
 
   const season = getLiturgicalSeason(colorD);
-  const color = calculateLiturgicalColor(
-    season,
-    getSaintsForDate(colorD),
-    vigil ? vigil.solemnityTitle : title || seasonLine,
+  const color = oreHeadLiturgicalColor(
     colorD,
+    season,
+    title,
+    feast,
+    ranked,
+    vigil ? vigil.solemnityTitle : null,
+    seasonLine,
   );
   const colorHex = color.color_hex || LITURGICAL_COLOR_HEX[season.color] || season.color_hex;
   return {
@@ -258,5 +328,6 @@ export function hourHeadMeta(
     seasonLine: formatHourHeadLine(seasonLine),
     psalterLine: formatHourHeadLine(psalterLine),
     colorHex,
+    ...(rawBanner ? { ceiBanner: rawBanner } : {}),
   };
 }

@@ -79,7 +79,13 @@ export async function mergeDayHours(
     ...prev,
     ...patch,
     hours: { ...prev.hours, ...(patch.hours || {}) },
-    meta: patch.meta || prev.meta,
+    meta: patch.meta
+      ? {
+          ...prev.meta,
+          ...patch.meta,
+          ceiBanner: patch.meta.ceiBanner || prev.meta?.ceiBanner,
+        }
+      : prev.meta,
     invitFetched: Boolean(patch.invitFetched || prev.invitFetched),
     invitAnt: patch.invitAnt !== undefined ? patch.invitAnt : prev.invitAnt,
     fetchedAt: Date.now(),

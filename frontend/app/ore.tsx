@@ -57,7 +57,12 @@ export default function OreIndex() {
         }
         const last = (await AsyncStorage.getItem(LAST_KEY)) || "";
         if (!live) return;
-        const displayMeta = hourHeadMeta(dateISO, "", hoursBannerForMeta(meta), "lodi");
+        const displayMeta = hourHeadMeta(
+          dateISO,
+          "",
+          meta.ceiBanner || hoursBannerForMeta(meta),
+          "lodi",
+        );
         setSeasonLine(displayMeta.seasonLine);
         setPsalterLine(displayMeta.psalterLine);
         setColorHex(displayMeta.colorHex || meta.colorHex || "#1b5e20");

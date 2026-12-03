@@ -44,6 +44,8 @@ export type DayHoursMeta = {
   seasonLine: string;
   psalterLine: string;
   colorHex: string;
+  /** Banner grezzo CEI (per non ricomporlo da seasonLine + psalterLine). */
+  ceiBanner?: string;
 };
 
 export type DayHoursCache = {
