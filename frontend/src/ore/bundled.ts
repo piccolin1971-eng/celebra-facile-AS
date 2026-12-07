@@ -141,7 +141,7 @@ function bundledVerseStanza(lines: string[]): OreBlock {
     if (/[*†]\s*$/.test(lines[i - 1] || "")) return 1;
     return 2;
   });
-  return { k: "stanza", lines, hang };
+  return { k: "stanza", lines, hang, gospelCanticle: true };
 }
 
 /** Sostituisce il corpo di Magnificat/Benedictus col testo in app; antifone e titoli restano dal CEI. */

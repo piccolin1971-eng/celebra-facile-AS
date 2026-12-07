@@ -223,12 +223,15 @@ function colorStars(
     .replace(new RegExp(` (${JOIN_CROSS_MARK})`, "g"), `\u00A0${JOIN_CROSS_MARK}`);
   const parts = glued.split(new RegExp(`(${JOIN_CROSS_MARK}|[*†])`)).filter((p) => p.length > 0);
   if (parts.length === 1) return glued;
-  const wordStyle = {
-    color: body.color,
-    fontFamily: body.fontFamily,
-    fontSize: body.fontSize,
-    lineHeight: body.lineHeight,
-  };
+  const wordStyle = [
+    {
+      color: body.color,
+      fontFamily: body.fontFamily,
+      fontSize: body.fontSize,
+      lineHeight: body.lineHeight,
+    },
+    Platform.OS === "android" ? styles.noFontPadding : null,
+  ];
   const nodes: React.ReactNode[] = [];
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i];
@@ -576,8 +579,11 @@ function renderBlock(
     );
   }
   if (b.k === "stanza") {
+    const stanzaWrap = b.gospelCanticle
+      ? { marginBottom: em(0.5) }
+      : { marginVertical: em(0.85) };
     return (
-      <View key={i} style={{ marginVertical: em(0.85) }}>
+      <View key={i} style={stanzaWrap}>
         {b.lines.map((line, j) => (
           <LitLine
             key={j}
