@@ -12,7 +12,7 @@ import {
   normalizeJoinCrossBlocks,
   placeJoinCrossAfterAntiphonEcho,
 } from "../src/ore/joinCross";
-import { peelGluedCanticleCites } from "../src/ore/parseHour";
+import { peelGluedCanticleCites, renumberSalmodiaAntiphons } from "../src/ore/parseHour";
 import {
   BENEDICITE_NO_GLORIA_RUBRIC,
   ensureBenediciteNoGloriaRubric,
@@ -342,6 +342,20 @@ Dall’«Omelia» di un autore del secondo secolo
     !hourNeedsCeiRetry({ hour: "lodi", blocks: ldo, origin: "cei" }),
     "ora già confermata dal CEI: non si butta",
   );
+}
+
+{
+  const wrong: OreBlock[] = [
+    { k: "rubric", lab: "3 ant.", text: "Prima antifona del giorno." },
+    { k: "psalmHead", num: "SALMO 1", name: "x", sub: "", cite: "" },
+    { k: "rubric", lab: "3 ant.", text: "Prima antifona del giorno." },
+    { k: "rubric", lab: "2 ant.", text: "Seconda antifona." },
+    { k: "rubric", lab: "2 ant.", text: "Seconda antifona." },
+  ];
+  const fixed = renumberSalmodiaAntiphons(wrong);
+  assert(fixed[0].k === "rubric" && fixed[0].lab === "1 ant.", "CEI 3 ant. → 1 ant.");
+  assert(fixed[2].k === "rubric" && fixed[2].lab === "1 ant.", "chiusura stessa 1 ant.");
+  assert(fixed[3].k === "rubric" && fixed[3].lab === "2 ant.", "seconda → 2 ant.");
 }
 
 console.log("OK test-ore-parsers");

@@ -38,8 +38,9 @@ const PREFIX = "ore_day_";
  * Ufficio — la citazione di edizione non è ripetuta anche come fonte.
  * 50: Benedicite — il wrap del primo emistichio resta più rientrato della risposta;
  * responsorio breve — il versetto che chiude con virgola o due punti resta su due righe.
+ * 51: salmodia — rinumera 1/2/3 ant. quando il CEI stampa numeri sbagliati.
  */
-export const ORE_CACHE_SCHEMA_VERSION = 50;
+export const ORE_CACHE_SCHEMA_VERSION = 51;
 
 const STABLE_KEY_RE = /^ore_day_(\d{4}-\d{2}-\d{2})$/;
 const LEGACY_KEY_RE = /^ore_day_v(\d+)_(\d{4}-\d{2}-\d{2})$/;

@@ -133,8 +133,9 @@ function LitLine({
   const useResponseBullet = responseBullet && lab?.[1] === "—";
   if (useResponseBullet) {
     const bulletSize = Math.round(body.fontSize * 1.24 * 0.85);
+    const textStyle = [body, pad, ANDROID_TEXT_WRAP, Platform.OS === "android" ? styles.noFontPadding : null];
     return (
-      <Text style={[body, pad, ANDROID_TEXT_WRAP]}>
+      <Text style={textStyle}>
         <Text
           style={[
             rubricStyle(body.fontSize, rubricColor),
@@ -152,8 +153,9 @@ function LitLine({
       </Text>
     );
   }
+  const textStyle = [body, pad, ANDROID_TEXT_WRAP, Platform.OS === "android" ? styles.noFontPadding : null];
   return (
-    <Text style={[body, pad, ANDROID_TEXT_WRAP]}>
+    <Text style={textStyle}>
       {lab ? (
         <Text style={rubricStyle(body.fontSize, rubricColor)} {...ANDROID_TEXT_WRAP}>
           {lab[1].replace(/\s+$/, "")}{" "}
@@ -712,6 +714,10 @@ function renderBlock(
     </Text>
   );
 }
+
+const styles = StyleSheet.create({
+  noFontPadding: { includeFontPadding: false },
+});
 
 const headStyles = StyleSheet.create({
   box: {

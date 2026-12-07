@@ -345,6 +345,26 @@ function gospelCanticleKindFromBlock(b: OreBlock): "mag" | "ben" | null {
   return null;
 }
 
+/**
+ * Il CEI a volte stampa numeri sbagliati (es. «3 ant.» al posto di «1 ant.» nella salmodia).
+ * Rinumera 1, 2, 3… nell’ordine delle antifone distinte (inizio/fine salmo ripetono lo stesso testo).
+ */
+export function renumberSalmodiaAntiphons(blocks: OreBlock[]): OreBlock[] {
+  let seq = 0;
+  const labByText = new Map<string, string>();
+  return blocks.map((b) => {
+    if (b.k !== "rubric" || !/^\d+\s*ant\.$/i.test(b.lab)) return b;
+    const text = (b.text || "").replace(/\s+/g, " ").trim();
+    if (!text) return b;
+    const hit = labByText.get(text);
+    if (hit) return { ...b, lab: hit };
+    seq += 1;
+    const lab = `${seq} ant.`;
+    labByText.set(text, lab);
+    return { ...b, lab };
+  });
+}
+
 /** Il CEI a volte abbrevia «Ant. al Ben.» anche ai vespri (Magnificat). */
 function normalizeGospelCanticleAntLabels(blocks: OreBlock[]): OreBlock[] {
   const window = 48;
@@ -2827,7 +2847,8 @@ export function parseHourHtml(html: string, hour: OreHourId | MediaId, dateISO?:
   }
   return {
     hour,
-    blocks: normalizeGospelCanticleAntLabels(
+    blocks: renumberSalmodiaAntiphons(
+      normalizeGospelCanticleAntLabels(
       peelGluedCanticleCites(
         capitalizePsalmOpenings(
           repairCeiPsalm94FlexAnomaly(
@@ -2847,7 +2868,8 @@ export function parseHourHtml(html: string, hour: OreHourId | MediaId, dateISO?:
         ),
       ),
     ),
-  ),
+    ),
+    ),
   };
 }
 
