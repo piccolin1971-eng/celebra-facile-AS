@@ -1,5 +1,5 @@
 import { addDays, localDateStr, parseLocalDate } from "../dateUtils";
-import { getVigilEveContext } from "../vigilCatalog";
+import { getSolemnityCelebratedOnDate, getVigilEveContext } from "../vigilCatalog";
 import type { OreHourId } from "./types";
 
 const HOUR_FIXED: Record<Exclude<OreHourId, "vespri">, string> = {
@@ -28,9 +28,24 @@ export function isFirstVespersEve(date: Date, solemnityVigil = isSolemnityVigilE
   return solemnityVigil || date.getDay() === 6;
 }
 
+/** Giorno di calendario in cui si celebra la solennità (non la sera di vigilia). */
+export function isSolemnityFeastDay(date: Date): boolean {
+  return getSolemnityCelebratedOnDate(date) != null;
+}
+
+/**
+ * Secondi vespri sul CEI: domenica; oppure il giorno festivo di una solennità feriale
+ * (i Primi vespri della stessa solennità sono la sera prima).
+ */
+export function usesSecondVespersCei(date: Date, solemnityVigil = isSolemnityVigilEvening(date)): boolean {
+  if (isFirstVespersEve(date, solemnityVigil)) return false;
+  if (date.getDay() === 0) return true;
+  return isSolemnityFeastDay(date);
+}
+
 export function vespersTitle(date: Date, solemnityVigil = isSolemnityVigilEvening(date)): string {
   if (isFirstVespersEve(date, solemnityVigil)) return "Primi vespri";
-  if (date.getDay() === 0) return "Secondi vespri";
+  if (usesSecondVespersCei(date, solemnityVigil)) return "Secondi vespri";
   return "Vespri";
 }
 
@@ -43,16 +58,16 @@ export function hourTitle(
   return HOUR_FIXED[hour];
 }
 
-/** Slug CEI: sabato/vigilia → primi vespri; domenica → secondi. */
+/** Slug CEI: sabato/vigilia → primi; domenica o solennità feriale (giorno festivo) → secondi. */
 export function vespersCeiSlug(date: Date, solemnityVigil = isSolemnityVigilEvening(date)): string {
   if (isFirstVespersEve(date, solemnityVigil)) return "primi-vespri";
-  if (date.getDay() === 0) return "secondi-vespri";
+  if (usesSecondVespersCei(date, solemnityVigil)) return "secondi-vespri";
   return "vespri";
 }
 
 export function complineCeiSlug(date: Date, solemnityVigil = isSolemnityVigilEvening(date)): string {
   if (isFirstVespersEve(date, solemnityVigil)) return "compieta-dopo-i-primi-vespri";
-  if (date.getDay() === 0) return "compieta-dopo-i-secondi-vespri";
+  if (usesSecondVespersCei(date, solemnityVigil)) return "compieta-dopo-i-secondi-vespri";
   return "compieta";
 }
 

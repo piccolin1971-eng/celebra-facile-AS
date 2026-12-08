@@ -3,7 +3,8 @@ import { italianDateLabel, parseLocalDate } from "../dateUtils";
 import { calculateLiturgicalColor, getSaintsForDate, LITURGICAL_COLOR_HEX } from "../saintsCalendar";
 import { celebrationTitlesMatch } from "../liturgicalColorUtils";
 import { oreLiturgicalColorDateISO } from "./liturgicalColorDate";
-import { getVigilEveContext } from "../vigilCatalog";
+import { getSolemnityCelebratedOnDate, getVigilEveContext } from "../vigilCatalog";
+import { isFirstVespersEve, isSolemnityFeastDay } from "./titles";
 import type { DayHoursMeta, OreHourId } from "./types";
 
 const ROMAN: Record<string, number> = {
@@ -304,12 +305,22 @@ export function hourHeadMeta(
     }
   }
 
-  // Primi vespri: la testata e il colore sono della solennità che inizia.
-  const vigil =
-    hour === "vespri" || hour === "compieta" ? getVigilEveContext(d) : null;
-  if (vigil) {
-    seasonLine = vigil.solemnityTitle;
-    psalterLine = "Liturgia propria";
+  // Primi vespri: la testata e il colore sono della solennità (vigilia o giorno festivo feriale).
+  let vigilSolemnityTitle: string | null = null;
+  if (hour === "vespri" || hour === "compieta") {
+    const vigil = getVigilEveContext(d);
+    if (vigil) {
+      seasonLine = vigil.solemnityTitle;
+      psalterLine = "Liturgia propria";
+      vigilSolemnityTitle = vigil.solemnityTitle;
+    } else if (hour === "vespri" && isSolemnityFeastDay(d) && !isFirstVespersEve(d)) {
+      const sol = getSolemnityCelebratedOnDate(d);
+      if (sol) {
+        seasonLine = sol.title;
+        psalterLine = "Liturgia propria";
+        vigilSolemnityTitle = sol.title;
+      }
+    }
   }
 
   const season = getLiturgicalSeason(colorD);
@@ -319,7 +330,7 @@ export function hourHeadMeta(
     title,
     feast,
     ranked,
-    vigil ? vigil.solemnityTitle : null,
+    vigilSolemnityTitle,
     seasonLine,
   );
   const colorHex = color.color_hex || LITURGICAL_COLOR_HEX[season.color] || season.color_hex;

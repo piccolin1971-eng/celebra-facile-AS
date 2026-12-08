@@ -7,7 +7,12 @@ import { fetchLdoDayHtml, ldoHymnForHour } from "./ldo";
 import { extractInvitatoryAntiphon, migrateOreBlocks, parseHourHtml, splitOraMediaHtml } from "./parseHour";
 import { ldoFallbackPatch } from "./parseLdo";
 import { loadDayHours, saveDayHours } from "./cache";
-import { hourNeedsCeiRetry, hourParsedHymnLooksCollapsed, hourParsedLooksLikeStaleLdo } from "./hourCacheHealth";
+import {
+  hourNeedsCeiRetry,
+  hourParsedHymnLooksCollapsed,
+  hourParsedLooksLikeStaleLdo,
+  hourParsedLooksLikePrimiOnSolemnityFeast,
+} from "./hourCacheHealth";
 import { ceiFetchDateISO, ceiHourSlug } from "./titles";
 import { getBundledCompline } from "./complineBundled";
 import type { DayHoursCache, MediaId, OreHourId, ParsedHour } from "./types";
@@ -228,18 +233,24 @@ function hourPatchNeedsItalian(patch: HourPatch): boolean {
   });
 }
 
-function cachedHourUsable(hour: OreHourId | MediaId, parsed: ParsedHour | undefined): boolean {
+function cachedHourUsable(
+  hour: OreHourId | MediaId,
+  parsed: ParsedHour | undefined,
+  dateISO?: string,
+): boolean {
   if (!parsed?.blocks?.length) return false;
   if (hourParsedLooksLikeStaleLdo(hour, parsed)) return false;
+  if (hour === "vespri" && hourParsedLooksLikePrimiOnSolemnityFeast(dateISO, parsed)) return false;
   // LDO in cache (memoria vista come festa): si ritenta il CEI. L’ora resta finché il CEI non risponde.
   if (hourNeedsCeiRetry(parsed)) return false;
   return true;
 }
 
 function cachedHoursPatch(existing: DayHoursCache, hour: OreHourId): HourPatch | null {
+  const dateISO = existing.date;
   if (hour === "ora-media") {
     const ids: MediaId[] = ["terza", "sesta", "nona"];
-    if (!ids.every((id) => cachedHourUsable(id, existing.hours[id]))) return null;
+    if (!ids.every((id) => cachedHourUsable(id, existing.hours[id], dateISO))) return null;
     return {
       terza: existing.hours.terza,
       sesta: existing.hours.sesta,
@@ -247,7 +258,7 @@ function cachedHoursPatch(existing: DayHoursCache, hour: OreHourId): HourPatch |
     };
   }
   const parsed = existing.hours[hour];
-  if (!cachedHourUsable(hour, parsed)) return null;
+  if (!cachedHourUsable(hour, parsed, dateISO)) return null;
   return { [hour]: parsed };
 }
 

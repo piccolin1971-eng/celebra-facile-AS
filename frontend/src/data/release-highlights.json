@@ -50,5 +50,11 @@
   "82": [
     "Ore: strofe del Magnificat e del Cantico di Zaccaria con spaziatura più uniforme.",
     "Ore su Android: righe con asterisco più regolari nel testo salmodico."
+  ],
+  "83": [
+    "Vespri nel giorno di una solennità: Secondi vespri dal CEI (i Primi vespri restano la sera prima).",
+    "Impaginazione Ore come sul sito CEI: senza Gloria ripetuto dopo ogni salmo; solo «Padre nostro.» dopo le intercessioni.",
+    "Testata Ore aggiornata per le solennità con liturgia propria.",
+    "Correzione errori minori."
   ]
 }

@@ -39,8 +39,10 @@ const PREFIX = "ore_day_";
  * 50: Benedicite — il wrap del primo emistichio resta più rientrato della risposta;
  * responsorio breve — il versetto che chiude con virgola o due punti resta su due righe.
  * 51: salmodia — rinumera 1/2/3 ant. quando il CEI stampa numeri sbagliati.
+ * 52: vespri solennità feriale — slug `primi-vespri` (non LDO con salmi feriali).
+ * 53: solennità feriale — nel giorno festivo `secondi-vespri` (Primi vespri solo vigilia/sabato).
  */
-export const ORE_CACHE_SCHEMA_VERSION = 51;
+export const ORE_CACHE_SCHEMA_VERSION = 53;
 
 const STABLE_KEY_RE = /^ore_day_(\d{4}-\d{2}-\d{2})$/;
 const LEGACY_KEY_RE = /^ore_day_v(\d+)_(\d{4}-\d{2}-\d{2})$/;
@@ -69,7 +71,7 @@ function stamp(data: DayHoursCache): DayHoursCache {
 function migrateStaleContent(parsed: DayHoursCache): DayHoursCache {
   const ver = parsed.schemaVersion ?? 0;
   if (ver >= ORE_CACHE_SCHEMA_VERSION) {
-    const hours = stripStalePsalmodiesFromDay(parsed.hours);
+    const hours = stripStalePsalmodiesFromDay(parsed.hours, parsed.date);
     if (hours === parsed.hours) return parsed;
     return { ...parsed, hours };
   }

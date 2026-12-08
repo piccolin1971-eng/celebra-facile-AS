@@ -56,6 +56,11 @@ function solemnityOnDate(d: Date): { title: string } | null {
   return null;
 }
 
+/** Solennità celebrata in quel giorno di calendario (non la vigilia vespertina). */
+export function getSolemnityCelebratedOnDate(date: Date): { title: string } | null {
+  return solemnityOnDate(date);
+}
+
 function takesFirstVespers(solemnityTitle: string): boolean {
   const t = norm(solemnityTitle);
   // I defunti non hanno Primi vespri: la sera del 1° novembre restano i Secondi di Tutti i Santi.

@@ -1,4 +1,7 @@
-import type { Hymn, MediaId, OreBlock, OreHourId, ParsedHour } from "./types";
+import { parseLocalDate } from "../dateUtils";
+import { getSolemnityCelebratedOnDate } from "../vigilCatalog";
+import { isFirstVespersEve } from "./titles";
+import type { Hymn, MediaId, OreHourId, ParsedHour } from "./types";
 
 const PSALMODY_HOURS: Array<OreHourId | MediaId> = ["lodi", "vespri"];
 
@@ -49,6 +52,17 @@ export function hourParsedLooksLikeStaleLdo(
   return genericAnt;
 }
 
+/** Nel giorno festivo di una solennità feriale servono i Secondi vespri, non i Primi (salmo 112). */
+export function hourParsedLooksLikePrimiOnSolemnityFeast(
+  dateISO: string | undefined,
+  parsed: ParsedHour | undefined,
+): boolean {
+  if (!dateISO || !parsed?.blocks?.length || parsed.error) return false;
+  const d = parseLocalDate(dateISO);
+  if (!getSolemnityCelebratedOnDate(d) || isFirstVespersEve(d)) return false;
+  return parsed.blocks.some((b) => b.k === "psalmHead" && /\b112\b/.test(`${b.num} ${b.name}`));
+}
+
 /**
  * Ora da liturgiadelleore.it tenuta come se fosse CEI.
  * Il parse LDO mette il titolo di sezione «PADRE NOSTRO» e il testo intero;
@@ -65,11 +79,16 @@ export function hourNeedsCeiRetry(parsed: ParsedHour | undefined): boolean {
 
 export function stripStalePsalmodiesFromDay(
   hours: Partial<Record<OreHourId | MediaId, ParsedHour>>,
+  dateISO?: string,
 ): Partial<Record<OreHourId | MediaId, ParsedHour>> {
   let changed = false;
   const next = { ...hours };
   for (const id of PSALMODY_HOURS) {
     if (hourParsedLooksLikeStaleLdo(id, next[id])) {
+      delete next[id];
+      changed = true;
+    }
+    if (id === "vespri" && hourParsedLooksLikePrimiOnSolemnityFeast(dateISO, next[id])) {
       delete next[id];
       changed = true;
     }
