@@ -358,4 +358,21 @@ Dall’«Omelia» di un autore del secondo secolo
   assert(fixed[3].k === "rubric" && fixed[3].lab === "2 ant.", "seconda → 2 ant.");
 }
 
+{
+  const open = `Il Signore regna, esulti la terra.${JOIN_CROSS_MARK}`;
+  const close = "Il Signore regna, esulti la terra.";
+  const blocks: OreBlock[] = [
+    { k: "rubric", lab: "1 ant.", text: "prima" },
+    { k: "rubric", lab: "1 ant.", text: "prima" },
+    { k: "rubric", lab: "2 ant.", text: "seconda" },
+    { k: "rubric", lab: "2 ant.", text: "seconda" },
+    { k: "rubric", lab: "3 ant.", text: open },
+    { k: "rubric", lab: "4 ant.", text: close },
+  ];
+  const fixed = renumberSalmodiaAntiphons(blocks);
+  assert(fixed[4].k === "rubric" && fixed[4].lab === "3 ant.", "apertura salmo 3");
+  assert(fixed[5].k === "rubric" && fixed[5].lab === "3 ant.", "chiusura stessa 3 ant. († in coda)");
+  assert(fixed[5].k === "rubric" && !fixed[5].text.includes(JOIN_CROSS_MARK), "croce congiunzione non nel testo ant.");
+}
+
 console.log("OK test-ore-parsers");

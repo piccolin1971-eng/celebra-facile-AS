@@ -20,7 +20,7 @@ import {
 } from "./bundled";
 import { ensureBenediciteNoGloriaRubric } from "./benediciteRubric";
 import { enrichPsalmHeads } from "./psalmHeadings";
-import { JOIN_CROSS_MARK, hasJoinCross, normalizeJoinCrossBlocks } from "./joinCross";
+import { JOIN_CROSS_MARK, hasJoinCross, normalizeJoinCrossBlocks, stripJoinCross } from "./joinCross";
 import { parseLocalDate } from "../dateUtils";
 import type { MediaId, OreBlock, OreHourId, ParsedHour, ReadHeadRole } from "./types";
 
@@ -349,19 +349,28 @@ function gospelCanticleKindFromBlock(b: OreBlock): "mag" | "ben" | null {
  * Il CEI a volte stampa numeri sbagliati (es. «3 ant.» al posto di «1 ant.» nella salmodia).
  * Rinumera 1, 2, 3… nell’ordine delle antifone distinte (inizio/fine salmo ripetono lo stesso testo).
  */
+function salmodiaAntiphonKey(text: string): string {
+  return stripJoinCross(text)
+    .replace(/['’]/g, "'")
+    .toLowerCase();
+}
+
 export function renumberSalmodiaAntiphons(blocks: OreBlock[]): OreBlock[] {
   let seq = 0;
   const labByText = new Map<string, string>();
   return blocks.map((b) => {
     if (b.k !== "rubric" || !/^\d+\s*ant\.$/i.test(b.lab)) return b;
-    const text = (b.text || "").replace(/\s+/g, " ").trim();
-    if (!text) return b;
-    const hit = labByText.get(text);
-    if (hit) return { ...b, lab: hit };
+    const raw = (b.text || "").replace(/\s+/g, " ").trim();
+    if (!raw) return b;
+    const key = salmodiaAntiphonKey(raw);
+    const text = stripJoinCross(raw);
+    if (!key) return { ...b, text };
+    const hit = labByText.get(key);
+    if (hit) return { ...b, lab: hit, text };
     seq += 1;
     const lab = `${seq} ant.`;
-    labByText.set(text, lab);
-    return { ...b, lab };
+    labByText.set(key, lab);
+    return { ...b, lab, text };
   });
 }
 

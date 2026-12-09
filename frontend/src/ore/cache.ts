@@ -41,8 +41,9 @@ const PREFIX = "ore_day_";
  * 51: salmodia — rinumera 1/2/3 ant. quando il CEI stampa numeri sbagliati.
  * 52: vespri solennità feriale — slug `primi-vespri` (non LDO con salmi feriali).
  * 53: solennità feriale — nel giorno festivo `secondi-vespri` (Primi vespri solo vigilia/sabato).
+ * 54: salmodia — apertura/chiusura con croce di congiunzione in coda all’antifona non contano come antifona diversa (no «4 ant.»).
  */
-export const ORE_CACHE_SCHEMA_VERSION = 53;
+export const ORE_CACHE_SCHEMA_VERSION = 54;
 
 const STABLE_KEY_RE = /^ore_day_(\d{4}-\d{2}-\d{2})$/;
 const LEGACY_KEY_RE = /^ore_day_v(\d+)_(\d{4}-\d{2}-\d{2})$/;
