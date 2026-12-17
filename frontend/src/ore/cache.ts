@@ -42,8 +42,9 @@ const PREFIX = "ore_day_";
  * 52: vespri solennità feriale — slug `primi-vespri` (non LDO con salmi feriali).
  * 53: solennità feriale — nel giorno festivo `secondi-vespri` (Primi vespri solo vigilia/sabato).
  * 54: salmodia — apertura/chiusura con croce di congiunzione in coda all’antifona non contano come antifona diversa (no «4 ant.»).
+ * 55: lodi/vespri — dopo l’inno non restano strofe duplicate in prosa (hymnConsume con INNO nel versetto).
  */
-export const ORE_CACHE_SCHEMA_VERSION = 54;
+export const ORE_CACHE_SCHEMA_VERSION = 55;
 
 const STABLE_KEY_RE = /^ore_day_(\d{4}-\d{2}-\d{2})$/;
 const LEGACY_KEY_RE = /^ore_day_v(\d+)_(\d{4}-\d{2}-\d{2})$/;

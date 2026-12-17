@@ -21,6 +21,12 @@ import { enrichPsalmHead, enrichPsalmHeads } from "../src/ore/psalmHeadings";
 import type { OreBlock } from "../src/ore/types";
 import { parseHourHtml } from "../src/ore/parseHour";
 import { hourNeedsCeiRetry } from "../src/ore/hourCacheHealth";
+import {
+  filterOreHymnsForDisplay,
+  isLatinOreHymn,
+  hymnWordConsonantEndRatio,
+} from "../src/ore/hymnLang";
+import type { Hymn } from "../src/ore/types";
 
 const show = (s: string) => s.replaceAll(JOIN_CROSS_MARK, "†");
 
@@ -276,10 +282,17 @@ al regno dei beati.</div>
 <div class="lo_versetto">Iste conféssor</div>
 <div class="lo_versetto"><div class="lo_antifona">1 ant.</div>Test.</div>
 `;
-  const hymns = parseHourHtml(html, "lodi").blocks.filter((b) => b.k === "hymn");
+  const blocks = parseHourHtml(html, "lodi").blocks;
+  const hymns = blocks.filter((b) => b.k === "hymn");
   assert(hymns.length === 1, "inno: un blocco hymn");
   const st0 = hymns[0].hymns[0]?.stanzas[0] ?? [];
   assert(st0.length === 4, `inno: prima strofa 4 versi (got ${st0.length})`);
+  const hi = blocks.findIndex((b) => b.k === "hymn");
+  const after = blocks.slice(hi + 1, hi + 4);
+  assert(
+    !after.some((b) => b.k === "prose" && /Chiesa di Cristo|san Martino/i.test(b.text)),
+    "inno: strofe non duplicate in prosa dopo il blocco hymn",
+  );
 }
 
 {
@@ -373,6 +386,33 @@ Dall’«Omelia» di un autore del secondo secolo
   assert(fixed[4].k === "rubric" && fixed[4].lab === "3 ant.", "apertura salmo 3");
   assert(fixed[5].k === "rubric" && fixed[5].lab === "3 ant.", "chiusura stessa 3 ant. († in coda)");
   assert(fixed[5].k === "rubric" && !fixed[5].text.includes(JOIN_CROSS_MARK), "croce congiunzione non nel testo ant.");
+}
+
+{
+  const itInno: Hymn = {
+    label: null,
+    stanzas: [["Le voci dei profeti", "annunziano il Signore,", "che reca a tutti", "il dono della pace."]],
+  };
+  const laInno: Hymn = {
+    label: "Oppure:",
+    stanzas: [["Magnis prophétæ vócibus", "veníre Christum núntiant,", "lætæ salútis prævia,", "qua nos redémit, grátia."]],
+  };
+  const compietaAlt: Hymn = {
+    label: "Oppure:",
+    stanzas: [
+      ["Gesù, luce da luce,", "sole senza tramonto,", "tu rischiari le tenebre", "nella notte del mondo."],
+    ],
+  };
+  assert(isLatinOreHymn(laInno), "inno latino CEI");
+  assert(!isLatinOreHymn(itInno), "inno italiano");
+  assert(!isLatinOreHymn(compietaAlt), "secondo inno italiano Compieta (Oppure)");
+  const filtered = filterOreHymnsForDisplay([itInno, laInno, compietaAlt], false);
+  assert(filtered.length === 2, "senza latino: italiano + Oppure compieta");
+  assert(
+    hymnWordConsonantEndRatio(laInno.stanzas.flat().join(" ")) >
+      hymnWordConsonantEndRatio(itInno.stanzas.flat().join(" ")),
+    "latino: più parole che finiscono in consonante",
+  );
 }
 
 console.log("OK test-ore-parsers");

@@ -20,7 +20,7 @@ import {
 
 export default function Impostazioni() {
   const router = useRouter();
-  const { theme, setTheme, fontSize, highContrast, setHighContrast, isBold, setIsBold, lineSpacing, setLineSpacing, fontFamilyId, setFontFamilyId, slateVariant, setSlateVariant, celebraSubitoEnabled, setCelebraSubitoEnabled, preparaCelebraEnabled, setPreparaCelebraEnabled, oreEnabled, setOreEnabled, messeRitualiEnabled, setMesseRitualiEnabled, hapticFeedbackEnabled, setHapticFeedbackEnabled, pinchZoomEnabled, setPinchZoomEnabled, uiStyle, setUiStyle, colors, scaledFont } = useSettings();
+  const { theme, setTheme, fontSize, highContrast, setHighContrast, isBold, setIsBold, lineSpacing, setLineSpacing, fontFamilyId, setFontFamilyId, slateVariant, setSlateVariant, celebraSubitoEnabled, setCelebraSubitoEnabled, preparaCelebraEnabled, setPreparaCelebraEnabled, oreEnabled, setOreEnabled, oreLatinHymnsEnabled, setOreLatinHymnsEnabled, messeRitualiEnabled, setMesseRitualiEnabled, hapticFeedbackEnabled, setHapticFeedbackEnabled, pinchZoomEnabled, setPinchZoomEnabled, uiStyle, setUiStyle, colors, scaledFont } = useSettings();
   const styles = makeStyles(colors, fontSize);
   const appVersion = Constants.expoConfig?.version ?? "—";
   const apkDate = (Constants.expoConfig?.extra as { apkDate?: string } | undefined)?.apkDate?.trim();
@@ -108,6 +108,27 @@ export default function Impostazioni() {
               thumbColor="#FFFFFF"
               style={{ transform: [{ scaleX: 1.3 }, { scaleY: 1.3 }] }}
               testID="switch-ore-home"
+            />
+          </View>
+        </View>
+
+        <View style={styles.section} testID="section-ore-latin-hymns">
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>Inni in latino (Liturgia delle Ore)</Text>
+              <Text style={styles.sectionDesc}>
+                {oreLatinHymnsEnabled
+                  ? "Attivo: dopo l’inno in italiano compare anche la versione latina (di solito sotto «Oppure:»). Utile per chi prega nel testo originale."
+                  : "Disattivo (predefinito): nelle Ore si legge solo l’inno in italiano; restano visibili anche i due inni italiani della Compieta. Per il latino attiva questo interruttore."}
+              </Text>
+            </View>
+            <Switch
+              value={oreLatinHymnsEnabled}
+              onValueChange={setOreLatinHymnsEnabled}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor="#FFFFFF"
+              style={{ transform: [{ scaleX: 1.3 }, { scaleY: 1.3 }] }}
+              testID="switch-ore-latin-hymns"
             />
           </View>
         </View>

@@ -110,7 +110,7 @@ function parseHourParam(raw: unknown): OreHourId {
 export default function OreLeggi() {
   const router = useRouter();
   const params = useLocalSearchParams<{ date?: string; hour?: string; start?: string }>();
-  const { colors, fontSize, lineSpacing, fontFamilyId, isBold, uiStyle } = useSettings();
+  const { colors, fontSize, lineSpacing, fontFamilyId, isBold, uiStyle, oreLatinHymnsEnabled } = useSettings();
   const dateParam = routeParamOne(params.date);
   const dateISO =
     /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : localDateStr(new Date());
@@ -573,6 +573,7 @@ export default function OreLeggi() {
             goldColor={colors.liturgicalWhite}
             headFontFamily={headFont.fontFamily}
             headFontWeight={headFont.fontWeight}
+            showLatinOreHymns={oreLatinHymnsEnabled}
             onBlockLayout={startScrollTarget ? onBlockLayout : undefined}
             afterHourHead={
               hour === "ora-media" ? (

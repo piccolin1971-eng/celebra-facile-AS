@@ -107,7 +107,12 @@ export function isInnoMarkerNode(node: HtmlNode): boolean {
 function isHymnBoundaryNode(n: HtmlNode): boolean {
   if (n.kind !== "el") return false;
   if (hasClass(n.cls, "lo_antifona")) return true;
-  if (hasClass(n.cls, "lo_titolo") && isHymnStopTitle(stripTags(n.inner))) return true;
+  // «INNO» nel versetto è l’apertura della sezione, non fine strofa / inizio salmodia.
+  if (hasClass(n.cls, "lo_titolo")) {
+    const t = stripTags(n.inner);
+    if (isExactInnoTitle(t)) return false;
+    if (isHymnStopTitle(t)) return true;
+  }
   if (/lo_sottotitolo/.test(n.cls) && isHymnBoundaryText(stripTags(n.inner))) return true;
   if (hasClass(n.cls, "lo_versetto")) {
     if (/lo_antifona/.test(n.inner)) return true;
@@ -140,6 +145,30 @@ function findHymnLabelNode(nodes: HtmlNode[]): { index: number; label: string } 
   }
   return null;
 }
+/** CEI: primo lo_versetto con `<div class="lo_titolo">INNO</div>` prima dei versi. */
+function stripLeadingInnoFromVersetto(inner: string): string {
+  const kids = topLevelNodes(inner);
+  let i = 0;
+  while (i < kids.length && kids[i].kind === "text" && !kids[i].text.trim()) i += 1;
+  const head = kids[i];
+  if (
+    !head ||
+    head.kind !== "el" ||
+    !(hasClass(head.cls, "lo_titolo") || hasClass(head.cls, "lo_rosso")) ||
+    !isExactInnoTitle(stripTags(head.inner))
+  ) {
+    return inner;
+  }
+  i += 1;
+  while (
+    i < kids.length &&
+    (kids[i].kind === "br" || (kids[i].kind === "text" && !kids[i].text.trim()))
+  ) {
+    i += 1;
+  }
+  return nodesToHtml(kids.slice(i));
+}
+
 function stanzasFromBr(html: string): string[][] {
   const raw = String(html || "");
   if (!stripTags(raw).trim()) return [];
@@ -185,6 +214,7 @@ export function parseCeiHymnsHtml(html: string): Hymn[] {
   };
   const emitVersetto = (inner: string) => {
     if (stop) return;
+    inner = stripLeadingInnoFromVersetto(inner);
     if (isHymnBoundaryText(stripTags(inner))) {
       stop = true;
       return;

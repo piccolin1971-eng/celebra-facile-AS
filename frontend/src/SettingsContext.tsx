@@ -94,6 +94,8 @@ interface SettingsState {
   preparaCelebraEnabled: boolean;
   /** Tasto «Liturgia delle Ore» in Home. Default on. */
   oreEnabled: boolean;
+  /** Inni in latino dopo «Oppure» nelle Ore. Default off. */
+  oreLatinHymnsEnabled: boolean;
   /** Tasto «Messe votive e rituali» in Home. Default on. */
   messeRitualiEnabled: boolean;
   /** Memorie facoltative: usa la selezione santi in impostazioni. Default off. */
@@ -116,6 +118,7 @@ interface SettingsState {
   setCelebraSubitoEnabled: (v: boolean) => void;
   setPreparaCelebraEnabled: (v: boolean) => void;
   setOreEnabled: (v: boolean) => void;
+  setOreLatinHymnsEnabled: (v: boolean) => void;
   setMesseRitualiEnabled: (v: boolean) => void;
   setOptionalSaintsUseSelection: (v: boolean) => void;
   setHapticFeedbackEnabled: (v: boolean) => void;
@@ -368,6 +371,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [celebraSubitoEnabled, setCelebraSubitoEnabledState] = useState(true);
   const [preparaCelebraEnabled, setPreparaCelebraEnabledState] = useState(true);
   const [oreEnabled, setOreEnabledState] = useState(true);
+  const [oreLatinHymnsEnabled, setOreLatinHymnsEnabledState] = useState(false);
   const [messeRitualiEnabled, setMesseRitualiEnabledState] = useState(true);
   const [optionalSaintsUseSelection, setOptionalSaintsUseSelectionState] = useState(false);
   const [hapticFeedbackEnabled, setHapticFeedbackEnabledState] = useState(false);
@@ -438,6 +442,9 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
           if (typeof s.oreEnabled === "boolean") {
             setOreEnabledState(s.oreEnabled);
           }
+          if (typeof s.oreLatinHymnsEnabled === "boolean") {
+            setOreLatinHymnsEnabledState(s.oreLatinHymnsEnabled);
+          }
           if (typeof s.messeRitualiEnabled === "boolean") {
             setMesseRitualiEnabledState(s.messeRitualiEnabled);
           }
@@ -495,8 +502,8 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     })();
   }, []);
 
-  const persist = async (patch: Partial<{ theme: ThemeMode; fontSize: number; highContrast: boolean; isBold: boolean; readingMode: ReadingMode; fontFamilyId: FontFamilyId; slateVariant: SlateVariant; celebraSubitoEnabled: boolean; preparaCelebraEnabled: boolean; oreEnabled: boolean; messeRitualiEnabled: boolean; optionalSaintsUseSelection: boolean; hapticFeedbackEnabled: boolean; pinchZoomEnabled: boolean; lineSpacing: number; uiStyle: UiStyle }>) => {
-    const next = { theme, fontSize, highContrast, isBold, readingMode, fontFamilyId, slateVariant, celebraSubitoEnabled, preparaCelebraEnabled, oreEnabled, messeRitualiEnabled, optionalSaintsUseSelection, hapticFeedbackEnabled, pinchZoomEnabled, lineSpacing, uiStyle, ...patch };
+  const persist = async (patch: Partial<{ theme: ThemeMode; fontSize: number; highContrast: boolean; isBold: boolean; readingMode: ReadingMode; fontFamilyId: FontFamilyId; slateVariant: SlateVariant; celebraSubitoEnabled: boolean; preparaCelebraEnabled: boolean; oreEnabled: boolean; oreLatinHymnsEnabled: boolean; messeRitualiEnabled: boolean; optionalSaintsUseSelection: boolean; hapticFeedbackEnabled: boolean; pinchZoomEnabled: boolean; lineSpacing: number; uiStyle: UiStyle }>) => {
+    const next = { theme, fontSize, highContrast, isBold, readingMode, fontFamilyId, slateVariant, celebraSubitoEnabled, preparaCelebraEnabled, oreEnabled, oreLatinHymnsEnabled, messeRitualiEnabled, optionalSaintsUseSelection, hapticFeedbackEnabled, pinchZoomEnabled, lineSpacing, uiStyle, ...patch };
     await AsyncStorage.setItem("messale_settings", JSON.stringify(next));
   };
 
@@ -534,6 +541,10 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const setOreEnabled = (v: boolean) => {
     setOreEnabledState(v);
     persist({ oreEnabled: v });
+  };
+  const setOreLatinHymnsEnabled = (v: boolean) => {
+    setOreLatinHymnsEnabledState(v);
+    persist({ oreLatinHymnsEnabled: v });
   };
   const setMesseRitualiEnabled = (v: boolean) => {
     setMesseRitualiEnabledState(v);
@@ -574,7 +585,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   if (!loaded) return null;
 
   return (
-    <SettingsContext.Provider value={{ theme, fontSize, highContrast, isBold, readingMode, fontFamilyId, fontFamily, slateVariant, celebraSubitoEnabled, preparaCelebraEnabled, oreEnabled, messeRitualiEnabled, optionalSaintsUseSelection, hapticFeedbackEnabled, pinchZoomEnabled, lineSpacing, uiStyle, setTheme, setFontSize, setHighContrast, setIsBold, setReadingMode, setFontFamilyId, setSlateVariant, setCelebraSubitoEnabled, setPreparaCelebraEnabled, setOreEnabled, setMesseRitualiEnabled, setOptionalSaintsUseSelection, setHapticFeedbackEnabled, setPinchZoomEnabled, setLineSpacing, setUiStyle, colors, scaledFont }}>
+    <SettingsContext.Provider value={{ theme, fontSize, highContrast, isBold, readingMode, fontFamilyId, fontFamily, slateVariant, celebraSubitoEnabled, preparaCelebraEnabled, oreEnabled, oreLatinHymnsEnabled, messeRitualiEnabled, optionalSaintsUseSelection, hapticFeedbackEnabled, pinchZoomEnabled, lineSpacing, uiStyle, setTheme, setFontSize, setHighContrast, setIsBold, setReadingMode, setFontFamilyId, setSlateVariant, setCelebraSubitoEnabled, setPreparaCelebraEnabled, setOreEnabled, setOreLatinHymnsEnabled, setMesseRitualiEnabled, setOptionalSaintsUseSelection, setHapticFeedbackEnabled, setPinchZoomEnabled, setLineSpacing, setUiStyle, colors, scaledFont }}>
       {children}
     </SettingsContext.Provider>
   );

@@ -5,6 +5,7 @@ import type { OreBlock, DayHoursMeta } from "./types";
 import { formatHourHeadLine } from "./dayHead";
 import { enrichPsalmHeads } from "./psalmHeadings";
 import { JOIN_CROSS_MARK } from "./joinCross";
+import { filterOreHymnsForDisplay } from "./hymnLang";
 
 const GOLD_TITLE = "#c4b06a";
 const RUBRIC = "#E24B4B";
@@ -34,6 +35,8 @@ type Props = {
   afterHourHead?: React.ReactNode;
   /** y nel contenitore OreBlocksView (per scroll mirato, es. salto all’inno). */
   onBlockLayout?: (blockIndex: number, y: number) => void;
+  /** Se false (predefinito), non si mostrano inni riconosciuti come latino. */
+  showLatinOreHymns?: boolean;
 };
 
 const LAB_RE = /^(V\.|R\.|Ant\.|Ant\. al (?:Ben|Magn)\.|\d+\s*ant\.|—)\s*/i;
@@ -276,6 +279,7 @@ export function OreBlocksView({
   afterFirstAnt,
   afterHourHead,
   onBlockLayout,
+  showLatinOreHymns = false,
 }: Props) {
   const blocks = React.useMemo(() => enrichPsalmHeads(rawBlocks), [rawBlocks]);
   const wrapLayout = (index: number, node: React.ReactNode) => {
@@ -329,6 +333,7 @@ export function OreBlocksView({
           inPreces,
           rubricColor,
           goldColor,
+          showLatinOreHymns,
         );
         if (inPrecesSection && b.k === "tone") inPreces = true;
         if (b.k === "rubric" && /ant/i.test(b.lab) && !antSeen) {
@@ -365,6 +370,7 @@ function renderBlock(
   inPreces: boolean,
   rubricColor: string,
   goldColor: string,
+  showLatinOreHymns: boolean,
 ) {
   const em = (n: number) => Math.round(fontSize * n);
 
@@ -599,6 +605,7 @@ function renderBlock(
     );
   }
   if (b.k === "hymn") {
+    const hymns = filterOreHymnsForDisplay(b.hymns, showLatinOreHymns);
     return (
       <View key={i} style={{ marginTop: em(0.6) }}>
         <Text
@@ -614,7 +621,7 @@ function renderBlock(
         >
           INNO
         </Text>
-        {b.hymns.map((h, hi) => (
+        {hymns.map((h, hi) => (
           <View key={hi}>
             {h.label ? (
               <Text

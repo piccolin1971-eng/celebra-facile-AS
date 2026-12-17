@@ -65,5 +65,11 @@
   ],
   "87": [
     "Correzione errori minori."
+  ],
+  "89": [
+    "Liturgia delle Ore: in Impostazioni puoi mostrare o nascondere gli inni in latino (predefinito solo italiano).",
+    "Correzione inni delle Lodi: niente strofe duplicate dopo l’inno.",
+    "La Compieta con due inni italiani resta invariata; le antifone mariane non dipendono da questa opzione.",
+    "Correzione errori minori."
   ]
 }

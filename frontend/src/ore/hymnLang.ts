@@ -34,6 +34,39 @@ export function looksItalianText(text: string): boolean {
   return italian >= 3 && !looksLatinText(t);
 }
 
+/** Parole (≥2 lettere): frazione che termina in consonante — tipico del latino liturgico vs italiano. */
+export function hymnWordConsonantEndRatio(text: string): number {
+  const words = String(text || "")
+    .normalize("NFC")
+    .match(/\p{L}{2,}/gu);
+  if (!words || words.length < 6) return 0;
+  let ends = 0;
+  for (const w of words) {
+    const last = w[w.length - 1]!;
+    if (/[bcdfghjklmnpqrstvwxyz]/i.test(last)) ends += 1;
+  }
+  return ends / words.length;
+}
+
+/** Inno da nascondere quando l’utente disattiva il latino (non usa solo la rubrica «Oppure»). */
+export function isLatinOreHymn(h: Hymn): boolean {
+  const blob = hymnBlob(h);
+  if (looksItalianText(blob)) return false;
+  if (looksLatinText(blob)) return true;
+  const italianHits = (blob.match(IT_WORDS) || []).length;
+  const consRatio = hymnWordConsonantEndRatio(blob);
+  if (consRatio >= 0.34 && italianHits < 6) return true;
+  if (consRatio >= 0.26 && italianHits < 3) return true;
+  return false;
+}
+
+/** Tenere almeno un inno se tutto il blocco risultasse latino (giorno raro). */
+export function filterOreHymnsForDisplay(hymns: Hymn[], showLatin: boolean): Hymn[] {
+  if (showLatin || !hymns.length) return hymns;
+  const kept = hymns.filter((h) => !isLatinOreHymn(h));
+  return kept.length ? kept : hymns;
+}
+
 export function hymnNeedsItalianAlternate(hymns: Hymn[]): boolean {
   if (!hymns.length) return false;
   if (hymns.some((h) => looksItalianText(hymnBlob(h)))) return false;
