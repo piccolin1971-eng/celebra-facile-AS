@@ -228,7 +228,7 @@ function splitGluedSigla(line: string): { intro: string; sigla: string; rest: st
   return { intro, sigla, rest: (m[5] || "").trim() };
 }
 
-function extractReference(fullText: string, rtype: string): [string, string] {
+export function extractReference(fullText: string, rtype: string): [string, string] {
   if (!["prima_lettura", "seconda_lettura", "vangelo"].includes(rtype)) {
     return ["", fullText];
   }
@@ -267,6 +267,29 @@ function extractReference(fullText: string, rtype: string): [string, string] {
     return [fullText.slice(0, firstNl).trim(), fullText.slice(firstNl + 1).trim()];
   }
   return ["", fullText];
+}
+
+export type ReadingAlternativeParts = {
+  ref: string;
+  body: string;
+  /** Incipit prima di «Dal libro…» (seconda proposta: il CEI non lo mette nell’h3). */
+  intro: string;
+};
+
+/** Blocco lettura dopo split «Oppure» (es. incipit avventizio prima di «Dal libro…»). */
+export function parseReadingAlternativeBlock(
+  fullText: string,
+  rtype: string,
+): ReadingAlternativeParts {
+  const trimmed = fullText.trim();
+  const m = trimmed.match(/\n(?=(?:Dal(?:la|l')?|Dagli?|Dall['’])\s)/i);
+  if (m && m.index! > 0) {
+    const intro = trimmed.slice(0, m.index).trim();
+    const [ref, body] = extractReference(trimmed.slice(m.index + 1).trim(), rtype);
+    return { ref, body, intro };
+  }
+  const [ref, body] = extractReference(trimmed, rtype);
+  return { ref, body, intro: "" };
 }
 
 function extractH3Chunks(html: string): Array<{ title: string; chunk: string }> {

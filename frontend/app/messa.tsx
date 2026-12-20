@@ -67,10 +67,11 @@ import {
 } from "../src/liturgyTypography";
 import peFullData from "../src/data/eucharisticPrayersFull.json";
 import {
-  normalizeSalmoResponsorialForCelebration,
   renderSalmoResponsorialText,
   renderOrazionaleOrFedeliText,
 } from "../src/responsorialRendering";
+import { splitFormaBreve, splitOppureAlternatives } from "../src/liturgy/celebraSegments";
+import { parseReadingAlternativeBlock } from "../src/liturgyScraper";
 import { DialogueLine } from "../src/components/DialogueLine";
 import { PREFACE_DIALOGUES } from "../src/liturgy/prefaceIntro";
 import { isPeConsecrationLine, isPe1RubricLine, PE1_RUBRIC_PREFIX, renderPeLineWithRedCross, unwrapPe1RubricLine } from "../src/liturgy/peLineRendering";
@@ -1511,19 +1512,51 @@ export default function MessaScreen() {
     const titleKind = readingTitleKind(type);
     const bodyKind =
       type === "antifona_ingresso" || type === "antifona_comunione" ? "antifona" : "normal";
+    const isLettura =
+      type === "prima_lettura" || type === "seconda_lettura" || type === "vangelo";
+    const { long } = splitFormaBreve(r.text);
+    const alts =
+      isLettura || bodyKind === "antifona" ? splitOppureAlternatives(long) : [long];
+    const readingIntro = (r.subtitle || "").trim();
+
+    const renderSalmoBlock = () => renderSalmoText(r.text);
+
+  const renderAlternatives = () =>
+    alts.map((alt, i) => {
+      const key = `${type}-alt-${i}`;
+      if (isLettura) {
+        const parts = parseReadingAlternativeBlock(alt, type);
+        const cite =
+          (i === 0 ? (r.reference || "").trim() : parts.ref.trim()) || parts.ref.trim();
+        const bodyText = (i === 0 && cite && !parts.ref ? alt : parts.body).trim();
+        const intro =
+          (i === 0 ? readingIntro : parts.intro).trim() ||
+          (i === 0 ? parts.intro : "").trim();
+        return (
+          <React.Fragment key={key}>
+            {i > 0 ? <R kind="rubric">oppure</R> : null}
+            {intro ? <R kind="rubric">{intro}</R> : null}
+            {cite ? <R kind="rubric">{cite}</R> : null}
+            {bodyText ? <R kind={bodyKind}>{bodyText}</R> : null}
+          </React.Fragment>
+        );
+      }
+      return (
+        <React.Fragment key={key}>
+          {i > 0 ? <R kind="rubric">oppure</R> : null}
+          <R kind={bodyKind}>{alt}</R>
+        </React.Fragment>
+      );
+    });
+
     return (
       <View style={styles.readingBlock} testID={`reading-${type}`}>
         <R kind={titleKind}>{titleOverride || r.title}</R>
-        {r.reference ? <R kind="rubric">{r.reference}</R> : null}
+        {isLettura || bodyKind === "antifona" ? null : r.reference ? (
+          <R kind="rubric">{r.reference}</R>
+        ) : null}
         {type === "salmo" && r.subtitle ? <R kind="rubric">{r.subtitle}</R> : null}
-        {type === "salmo"
-          ? renderSalmoText(
-              (() => {
-                const { opening, body } = normalizeSalmoResponsorialForCelebration(r.text);
-                return opening ? `R. ${opening}\n\n${body}`.trim() : r.text;
-              })(),
-            )
-          : <R kind={bodyKind}>{r.text}</R>}
+        {type === "salmo" ? renderSalmoBlock() : renderAlternatives()}
       </View>
     );
   };

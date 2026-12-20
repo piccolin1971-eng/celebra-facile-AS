@@ -13,7 +13,13 @@ import { pushPrefaceDialogues } from "./prefaceIntro";
 import peFullData from "../data/eucharisticPrayersFull.json";
 import { buildPeTextEngineChunks } from "../peEngineSegments";
 import { DEFAULT_CONGEDO_ID } from "../massSession";
-import { buildSalmoBlocks, normalizeSalmoResponsorialForCelebration } from "../responsorialRendering";
+import {
+  buildSalmoBlocks,
+  buildSalmoStanzaBlocks,
+  normalizeRefrainKey,
+  normalizeSalmoResponsorialForCelebration,
+} from "../responsorialRendering";
+import { parseReadingAlternativeBlock } from "../liturgyScraper";
 import { isBibleSiglaLine } from "../liturgyScraper";
 
 export type SegKind =
@@ -444,36 +450,59 @@ export function buildSegments(args: BuildArgs): Segment[] {
       const cite = (r.subtitle || "").trim();
       if (cite) push("readingRef", cite);
       const { opening, body, altOpening } = normalizeSalmoResponsorialForCelebration(r.text);
-      const salmoSource = opening
-        ? `R. ${opening}\n\n${body}`.trim()
-        : body || r.text;
-      for (const block of buildSalmoBlocks(salmoSource)) {
-        out.push({ kind: "salmo", text: block.text, salmoPart: block.kind });
-      }
-      if (altOpening) {
-        sp();
+      if (altOpening && opening) {
+        out.push({ kind: "salmo", text: opening, salmoPart: "opening" });
         push("rubric", "oppure");
         out.push({ kind: "salmo", text: altOpening, salmoPart: "opening" });
+        const refrainKey = normalizeRefrainKey(opening);
+        for (const block of buildSalmoStanzaBlocks(body, refrainKey)) {
+          out.push({ kind: "salmo", text: block.text, salmoPart: "stanza" });
+        }
+      } else {
+        const salmoSource = opening
+          ? `R. ${opening}\n\n${body}`.trim()
+          : body || r.text;
+        for (const block of buildSalmoBlocks(salmoSource)) {
+          out.push({ kind: "salmo", text: block.text, salmoPart: block.kind });
+        }
       }
     } else {
       const { long, short } = splitFormaBreve(r.text);
       const breve = short ? parseFormaBreveBlock(short) : null;
       const subtitle = (r.subtitle || breve?.subtitle || "").trim();
-      if (subtitle) push("readingSubtitle", subtitle);
-      if (r.reference) push("readingRef", r.reference);
+      const isLettura =
+        type === "prima_lettura" || type === "seconda_lettura" || type === "vangelo";
       const bodyKind: SegKind =
         type === "antifona_ingresso" || type === "antifona_comunione"
           ? "antifona"
           : "normal";
       const isAntifona = bodyKind === "antifona";
-      const alts = isAntifona ? splitOppureAlternatives(long) : [long];
+      if (r.reference && !isLettura) push("readingRef", r.reference);
+      const alts = isAntifona || isLettura ? splitOppureAlternatives(long) : [long];
+      const letturaConOppure = isLettura && alts.length > 1;
+      if (subtitle && (!isLettura || !letturaConOppure)) push("readingSubtitle", subtitle);
       for (let i = 0; i < alts.length; i++) {
-        if (isAntifona && i > 0) {
+        if ((isAntifona || isLettura) && i > 0) {
           sp();
           push("rubric", "oppure");
           sp();
         }
-        push(bodyKind, reflowReadingWraps(alts[i]));
+        if (isLettura) {
+          const parts = parseReadingAlternativeBlock(alts[i], type);
+          const cite =
+            (i === 0 ? (r.reference || "").trim() : parts.ref.trim()) ||
+            parts.ref.trim();
+          const bodyText =
+            (i === 0 && cite && !parts.ref ? alts[i] : parts.body).trim();
+          const intro =
+            (i === 0 ? subtitle : parts.intro).trim() ||
+            (i === 0 ? parts.intro : "").trim();
+          if (intro) push("readingSubtitle", intro);
+          if (cite) push("readingRef", cite);
+          if (bodyText) push("normal", reflowReadingWraps(bodyText));
+        } else {
+          push(bodyKind, reflowReadingWraps(alts[i]));
+        }
       }
       if (breve) {
         push("readingRef", "Forma breve");

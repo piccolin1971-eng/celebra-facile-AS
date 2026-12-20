@@ -16,7 +16,7 @@ function normalizeRespText(text: string): string {
   return text.replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function normalizeRefrainKey(s: string): string {
+export function normalizeRefrainKey(s: string): string {
   return s
     .replace(STRIP_RESP_PREFIX, "")
     .toLowerCase()
@@ -56,9 +56,16 @@ function stripRespSuffixFromStanza(para: string, refrainKey: string): string {
   return cleaned;
 }
 
+function stripLeadingRefrainMarker(block: string): string {
+  const lines = block.split("\n");
+  if (lines[0] && /^\s*R\./i.test(lines[0])) {
+    lines[0] = lines[0].replace(STRIP_RESP_PREFIX, "").trim();
+  }
+  return lines.join("\n").trim();
+}
+
 /**
- * CEI mette due ritornelli («Oppure») prima del corpo; il corpo usa R. a fine strofa.
- * Per la celebrazione principale teniamo il primo ritornello + strofe; l’altro è opzionale.
+ * CEI mette due ritornelli («Oppure») prima delle strofe; entrambi vanno in testa, poi il corpo.
  */
 export function normalizeSalmoResponsorialForCelebration(text: string): {
   opening: string;
@@ -76,15 +83,13 @@ export function normalizeSalmoResponsorialForCelebration(text: string): {
   if (parts.length < 2) {
     return { opening: "", body: t };
   }
-  const firstBlock = parts[0];
-  const firstLine = firstBlock.split("\n").find((l) => /^\s*R\./i.test(l));
-  const opening = (firstLine || firstBlock).replace(STRIP_RESP_PREFIX, "").trim();
+  const opening = stripLeadingRefrainMarker(parts[0]);
   let rest = parts[1];
   let altOpening: string | undefined;
-  const altLine = rest.match(/^\s*R\.\s*([^\n]+)\n+/i);
-  if (altLine) {
-    altOpening = altLine[1].trim();
-    rest = rest.slice(altLine[0].length).trim();
+  const paras = rest.split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
+  if (paras[0] && /^\s*R\./i.test(paras[0])) {
+    altOpening = stripLeadingRefrainMarker(paras[0]);
+    rest = paras.slice(1).join("\n\n").trim();
   }
   return { opening, body: rest, altOpening };
 }
@@ -131,6 +136,17 @@ export function buildSalmoBlocks(text: string): SalmoBlock[] {
     blocks.push({ kind: "stanza", text: stanzaText });
   }
 
+  return blocks;
+}
+
+/** Solo strofe (ritornelli già mostrati a parte, es. doppio «Oppure» CEI). */
+export function buildSalmoStanzaBlocks(body: string, refrainKey = ""): SalmoBlock[] {
+  const paragraphs = splitSalmoParagraphs(body);
+  const blocks: SalmoBlock[] = [];
+  for (const para of paragraphs) {
+    const stanzaText = stripRespSuffixFromStanza(para, refrainKey);
+    if (stanzaText) blocks.push({ kind: "stanza", text: stanzaText });
+  }
   return blocks;
 }
 
@@ -243,11 +259,57 @@ function renderStanzaWithTrailingR(
   );
 }
 
+export function renderSalmoResponsorialStanzas(
+  body: string,
+  styles: ResponsorialTextStyles,
+  refrainKey = "",
+): React.ReactNode {
+  if (!body.trim()) return null;
+  const blocks = buildSalmoStanzaBlocks(body, refrainKey);
+  if (blocks.length === 0) return null;
+  return (
+    <Text style={styles.body} selectable>
+      {blocks.map((block, i) => {
+        const isLast = i === blocks.length - 1;
+        const tail = isLast ? "" : "\n\n";
+        return renderStanzaWithTrailingR(block.text, styles.marker, tail, i);
+      })}
+    </Text>
+  );
+}
+
 export function renderSalmoResponsorialText(
   text: string,
   styles: ResponsorialTextStyles,
 ): React.ReactNode {
   if (!text) return null;
+
+  const { opening, body, altOpening } = normalizeSalmoResponsorialForCelebration(text);
+  if (altOpening && opening) {
+    const key = normalizeRefrainKey(opening);
+    return (
+      <>
+        <Text style={styles.body} selectable>
+          {renderRedR(styles.marker)}
+          <Text> {opening}</Text>
+          {"\n\n"}
+        </Text>
+        <Text
+          style={[styles.body, { fontStyle: "italic", opacity: 0.9 }]}
+          selectable
+        >
+          oppure
+          {"\n\n"}
+        </Text>
+        <Text style={styles.body} selectable>
+          {renderRedR(styles.marker)}
+          <Text> {altOpening}</Text>
+          {"\n\n"}
+        </Text>
+        {renderSalmoResponsorialStanzas(body, styles, key)}
+      </>
+    );
+  }
 
   const blocks = buildSalmoBlocks(text);
   if (blocks.length === 0) return null;
