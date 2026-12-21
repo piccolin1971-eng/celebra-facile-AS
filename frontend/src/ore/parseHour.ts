@@ -355,6 +355,12 @@ function salmodiaAntiphonKey(text: string): string {
     .toLowerCase();
 }
 
+function antiphonTextKeepJoinCross(raw: string): string {
+  const core = stripJoinCross(raw).replace(/\s+/g, " ").trim();
+  if (!core) return core;
+  return hasJoinCross(raw) ? `${core} ${JOIN_CROSS_MARK}`.replace(/\s+/g, " ").trim() : core;
+}
+
 export function renumberSalmodiaAntiphons(blocks: OreBlock[]): OreBlock[] {
   let seq = 0;
   const labByText = new Map<string, string>();
@@ -363,7 +369,7 @@ export function renumberSalmodiaAntiphons(blocks: OreBlock[]): OreBlock[] {
     const raw = (b.text || "").replace(/\s+/g, " ").trim();
     if (!raw) return b;
     const key = salmodiaAntiphonKey(raw);
-    const text = stripJoinCross(raw);
+    const text = antiphonTextKeepJoinCross(raw);
     if (!key) return { ...b, text };
     const hit = labByText.get(key);
     if (hit) return { ...b, lab: hit, text };
@@ -2715,6 +2721,25 @@ export function parseHourHtml(html: string, hour: OreHourId | MediaId, dateISO?:
           j += 1;
         }
         text = more.join(" ").replace(/\s+/g, " ").trim();
+        // CEI: † di congiunzione in lo_rosso subito dopo il testo, prima del titolo salmo.
+        while (j < nodes.length) {
+          const n = nodes[j];
+          if (n.kind === "br") {
+            j += 1;
+            continue;
+          }
+          if (n.kind === "el" && hasClass(n.cls, "lo_rosso")) {
+            const marker = stripTags(n.inner).replace(/\s+/g, " ").trim();
+            if (marker === "†" || marker === JOIN_CROSS_MARK) {
+              if (!hasJoinCross(text)) {
+                text = `${text} ${JOIN_CROSS_MARK}`.replace(/\s+/g, " ").trim();
+              }
+              j += 1;
+              continue;
+            }
+          }
+          break;
+        }
         blocks.push({ k: "rubric", lab, text });
         i = j;
       } else {

@@ -1,5 +1,6 @@
 /**
- * Impaginazione Messa (+ Ore in 1ª passata).
+ * Impaginazione Messa/Celebra (+ Ore in 1ª passata): segmenti come in app (buildSegments).
+ * Codici letture: SENZA_SOTTOTITOLO, SOTTOTITOLO_DOPPIO (stesso blocco prima di Oppure/forma breve), …
  * Uso: npx tsx --require ./scripts/_rn-mock.cjs scripts/audit-impaginazione.ts [YYYY-MM-DD] [giorni] [passate]
  */
 import { writeFileSync } from "node:fs";
@@ -206,7 +207,20 @@ function checkMass(iso: string, segs: Segment[], toggles: { showGloria: boolean;
       if (n.kind === "readingTitle" || n.kind === "sectionTitle" || n.kind === "sectionTitleBreak") break;
       chunk.push(n);
     }
-    const sub = chunk.find((c) => c.kind === "readingSubtitle");
+    let mainChunk: Segment[] = [];
+    for (const c of chunk) {
+      if (c.kind === "rubric" && /^oppure\s*:?\s*$/i.test((c.text || "").trim())) break;
+      if (c.kind === "readingRef" && c.text === "Forma breve") break;
+      mainChunk.push(c);
+    }
+    const subs = mainChunk.filter((c) => c.kind === "readingSubtitle");
+    const sub = subs[0];
+    if (subs.length > 1) {
+      push(
+        "SOTTOTITOLO_DOPPIO",
+        `${s.text}: ${subs.length}× ${(subs[0].text || "").replace(/\s+/g, " ").trim().slice(0, 72)}`,
+      );
+    }
     const ref = chunk.find((c) => c.kind === "readingRef" && c.text !== "Forma breve");
     if (!sub) push("SENZA_SOTTOTITOLO", s.text);
     if (!ref) push("SENZA_CITAZIONE", s.text);

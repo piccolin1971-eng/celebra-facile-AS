@@ -480,7 +480,8 @@ export function buildSegments(args: BuildArgs): Segment[] {
       if (r.reference && !isLettura) push("readingRef", r.reference);
       const alts = isAntifona || isLettura ? splitOppureAlternatives(long) : [long];
       const letturaConOppure = isLettura && alts.length > 1;
-      if (subtitle && (!isLettura || !letturaConOppure)) push("readingSubtitle", subtitle);
+      // Letture/vangelo: il sottotitolo compare solo nel ciclo sotto (intro / varianti Oppure).
+      if (subtitle && !isLettura) push("readingSubtitle", subtitle);
       for (let i = 0; i < alts.length; i++) {
         if ((isAntifona || isLettura) && i > 0) {
           sp();
