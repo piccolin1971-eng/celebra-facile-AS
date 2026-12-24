@@ -1,3 +1,5 @@
+import { celebratedDateISO } from "./massEveningContext";
+import type { CelebrationMode } from "./massSession";
 import { Preface } from "./api";
 import { parseLocalDate } from "./dateUtils";
 import { getObservedSaintsForDate } from "./localLiturgy";
@@ -373,7 +375,22 @@ function suggestPrefacesLegacy(
     return comuniPrefaces(prefaces);
   }
 
-  return seasonalPrefaces(prefaces, seasonKey);
+  const seasonal = seasonalPrefaces(prefaces, seasonKey);
+  const md = (liturgy.date || "").slice(5);
+  if (seasonKey === "natale" && md) {
+    // Prima dell'Epifania: prefazi di Natale. Dal 6 gennaio: Epifania in testa.
+    const epiphanyDays = md >= "01-06" && md <= "01-13";
+    const natale = seasonal.filter((p) => p.id.startsWith("di_natale"));
+    const epifania = seasonal.filter((p) => p.id.startsWith("dell_epifania"));
+    return epiphanyDays ? [...epifania, ...natale] : natale;
+  }
+  if (seasonKey === "avvento" && md) {
+    // Fino al 16 dicembre Avvento I; dal 17 al 24 Avvento II.
+    const prefix = md >= "12-17" && md <= "12-24" ? "dell_avvento_ii_" : "dell_avvento_i_";
+    const first = seasonal.filter((p) => p.id.startsWith(prefix));
+    return [...first, ...seasonal.filter((p) => !p.id.startsWith(prefix))];
+  }
+  return seasonal;
 }
 
 /**
@@ -385,6 +402,11 @@ export function getSuggestedPrefacesForLiturgy(
   liturgy: LiturgyLike | null | undefined,
 ): Preface[] {
   if (!liturgy) return comuniPrefaces(prefaces);
+
+  const celebrated = celebratedDateISO(liturgy.date, (liturgy as { celebrationMode?: CelebrationMode }).celebrationMode);
+  if (celebrated && celebrated !== liturgy.date) {
+    liturgy = { ...liturgy, date: celebrated, saints: getObservedSaintsForDate(parseLocalDate(celebrated)), celebrationMode: "calendar_day" } as LiturgyLike;
+  }
 
   const fromFeastMap = resolvePrefacesFromFeastMap(prefaces, liturgy);
   if (fromFeastMap?.length) return fromFeastMap;

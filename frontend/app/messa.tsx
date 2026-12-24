@@ -10,7 +10,12 @@ import { PrefaceSelectorModal } from "../src/components/PrefaceSelectorModal";
 import { getOrazionaleSections, getPrayerById, suggestPrayerForLiturgy, OrazionalePrayer } from "../src/orazionale";
 import { splitFedeliTextIntoChunks } from "../src/orazionaleChunking";
 import { loadSession, saveSession, loadVotiveSession, saveVotiveSession, loadOptionalSaintSession, saveOptionalSaintSession, saveSessionForTarget, loadSessionForTarget, cleanupOldSessions, MassSession, parseCelebrationMode, messaRouteDateParam, messaRouteModeParam, messaRouteVotiveParam, messaRouteOptionalSaintParam, messaRouteFormulaParam, type CelebrationMode, type SessionTarget, DEFAULT_CONGEDO_ID } from "../src/massSession";
-import { getPreferredCeiMassFormula, setPreferredCeiMassFormula } from "../src/ceiMassFormulaPreference";
+import {
+  getPreferredCeiMassChoice,
+  matchPreferredChoice,
+  setPreferredCeiMassChoice,
+} from "../src/ceiMassFormulaPreference";
+import type { CeiMassChoice } from "../src/ceiMassChoices";
 import { CeiMassFormulaChoice } from "../src/components/CeiMassFormulaChoice";
 import type { CeiMassFormula, CeiMassFormulaOption } from "../src/liturgyScraper";
 import { getOptionalSaintById } from "../src/optionalSaints";
@@ -410,17 +415,27 @@ export default function MessaScreen() {
     [sessionDate, switchCelebrationMode],
   );
 
-  const handleSelectMassFormula = useCallback(
-    async (formula: CeiMassFormula) => {
-      if (!sessionDate || formula === ceiMassFormulaRef.current) return;
+  const handleSelectMassChoice = useCallback(
+    async (choice: CeiMassChoice) => {
+      if (!sessionDate) return;
+      if (
+        choice.formula === ceiMassFormulaRef.current &&
+        choice.mode === celebrationModeRef.current
+      ) {
+        return;
+      }
       suppressSessionSaveRef.current = true;
-      setCeiMassFormula(formula);
-      await setPreferredCeiMassFormula(sessionDate, formula);
+      setCeiMassFormula(choice.formula);
+      await setPreferredCeiMassChoice(sessionDate, choice);
       try {
-        const mode = celebrationModeRef.current;
+        if (choice.mode !== celebrationModeRef.current) {
+          setCelebrationMode(choice.mode);
+          await switchCelebrationMode(choice.mode);
+        }
+        const mode = choice.mode;
         const [saved, lit] = await Promise.all([
-          loadSession(sessionDate, mode, formula),
-          api.liturgyForDate(sessionDate, mode, formula),
+          loadSession(sessionDate, mode, choice.formula),
+          api.liturgyForDate(sessionDate, mode, choice.formula),
         ]);
         const reconciled = reconcileLiturgyColors({ ...lit, celebrationMode: mode });
         setLiturgy(reconciled);
@@ -435,14 +450,14 @@ export default function MessaScreen() {
           applyLiturgyChoicesFor(reconciled);
         }
       } catch (e) {
-        if (__DEV__) console.log("handleSelectMassFormula err:", e);
+        if (__DEV__) console.log("handleSelectMassChoice err:", e);
       } finally {
         setTimeout(() => {
           suppressSessionSaveRef.current = false;
         }, 0);
       }
     },
-    [sessionDate, applyLiturgyChoicesFor],
+    [sessionDate, applyLiturgyChoicesFor, switchCelebrationMode],
   );
 
   const routeDateParam = messaRouteDateParam(params);
@@ -636,19 +651,28 @@ export default function MessaScreen() {
         setActiveOptionalSaintId(null);
         const dateParam = routeDateParam;
         const dateKey = dateParam || todayStr();
-        const preferredFormula = await getPreferredCeiMassFormula(dateKey);
-        const massFormula =
-          routeFormulaParam !== 1 ? routeFormulaParam : preferredFormula;
-        if (cancelled || gen !== liturgyLoadGenRef.current) return;
-        setCeiMassFormula(massFormula);
-        await setPreferredCeiMassFormula(dateKey, massFormula);
         const formulaOpts = await api.getCeiMassFormulaOptions(dateKey);
         if (cancelled || gen !== liturgyLoadGenRef.current) return;
         setMassFormulaOptions(formulaOpts);
+        const preferredChoice = await getPreferredCeiMassChoice(dateKey);
+        const matchedChoice =
+          formulaOpts.length >= 2
+            ? matchPreferredChoice(formulaOpts, preferredChoice)
+            : preferredChoice;
+        const massFormula =
+          routeFormulaParam !== 1 ? routeFormulaParam : matchedChoice.formula;
+        if (cancelled || gen !== liturgyLoadGenRef.current) return;
+        setCeiMassFormula(massFormula);
+        await setPreferredCeiMassChoice(dateKey, {
+          ...matchedChoice,
+          formula: massFormula,
+        });
         const eveningForDate = getMassEveningChoiceContextForISO(dateKey);
         const initialMode = routeModeParam
           ? coerceCelebrationMode(parseCelebrationMode(routeModeParam), eveningForDate)
-          : defaultCelebrationModeForDate(parseLocalDate(dateKey), eveningForDate);
+          : formulaOpts.length >= 2
+            ? matchedChoice.mode
+            : defaultCelebrationModeForDate(parseLocalDate(dateKey), eveningForDate);
         const [lit, parts, pr, pe, acc, bless] = await Promise.all([
           dateParam
             ? api.liturgyForDate(dateParam, initialMode, massFormula)
@@ -2141,8 +2165,8 @@ export default function MessaScreen() {
                   {massFormulaOptions.length >= 2 ? (
                     <CeiMassFormulaChoice
                       options={massFormulaOptions}
-                      activeFormula={ceiMassFormula}
-                      onPick={(f) => void handleSelectMassFormula(f)}
+                      activeChoice={{ mode: celebrationMode, formula: ceiMassFormula }}
+                      onPick={(c) => void handleSelectMassChoice(c)}
                       colors={colors}
                       fontSize={fontSize}
                     />

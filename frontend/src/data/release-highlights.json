@@ -71,5 +71,12 @@
     "Correzione inni delle Lodi: niente strofe duplicate dopo l’inno.",
     "La Compieta con due inni italiani resta invariata; le antifone mariane non dipendono da questa opzione.",
     "Correzione errori minori."
+  ],
+  "94": [
+    "Natale e vigilie: in Home scegli la Messa del giorno (mattino, vigilia, notte, aurora, giorno).",
+    "Letture e Vangelo completi in Celebra e in Scegli la liturgia, senza testo troncato all’inizio.",
+    "Prefazi, Gloria e preghiere dei fedeli più fedeli al Tempo di Natale e alle vigilie.",
+    "Passaggio al Tempo ordinario dopo il Battesimo del Signore corretto in calendario.",
+    "Celebra subito mantiene prefazio e preghiera eucaristica già scelti nella stessa celebrazione."
   ]
 }

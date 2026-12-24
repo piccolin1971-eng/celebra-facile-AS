@@ -53,6 +53,13 @@ export function getMassEveningChoiceContextForISO(dateISO: string): MassEveningC
   return getMassEveningChoiceContext(parseLocalDate(dateISO));
 }
 
+/** Per le Messe della sera prima, data del giorno che si celebra. */
+export function celebratedDateISO(dateISO?: string, mode?: CelebrationMode): string | undefined {
+  if (!dateISO || !mode || mode === "calendar_day") return dateISO;
+  const ctx = getMassEveningChoiceContextForISO(dateISO);
+  return ctx ? eveningFestiveDateISO(ctx) : dateISO;
+}
+
 /** Dalle 16:00 (locale) il sabato si propone la Messa dei Primi vespri. */
 export const SATURDAY_EVENING_DEFAULT_HOUR = 16;
 

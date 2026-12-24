@@ -112,7 +112,7 @@ import { FontSizeButtons } from "../src/components/FontSizeButtons";
 import { PinchFontZoom } from "../src/components/PinchFontZoom";
 import { triggerAppHaptic } from "../src/appHaptics";
 import { loadSession, saveSession, loadVotiveSession, saveVotiveSession, loadOptionalSaintSession, loadSessionForTarget, saveSessionForTarget, type MassSession, parseCelebrationMode, messaRouteDateParam, messaRouteModeParam, messaRouteVotiveParam, messaRouteOptionalSaintParam, messaRouteFormulaParam, routeParamStr, type CelebrationMode, type SessionTarget } from "../src/massSession";
-import { getPreferredCeiMassFormula } from "../src/ceiMassFormulaPreference";
+import { getPreferredCeiMassChoice } from "../src/ceiMassFormulaPreference";
 import type { CeiMassFormula } from "../src/liturgyScraper";
 import { coerceCelebrationMode } from "../src/celebrationModeLabels";
 import { getMassEveningChoiceContextForISO } from "../src/massEveningContext";
@@ -261,12 +261,16 @@ function CelebraScreenInner() {
         return;
       }
       const dateKey = routeDateParam || todayStr();
+      const eveningCtx = getMassEveningChoiceContextForISO(dateKey);
+      const preferredChoice = await getPreferredCeiMassChoice(dateKey);
       const mode = coerceCelebrationMode(
-        parseCelebrationMode(routeModeParam),
-        getMassEveningChoiceContextForISO(dateKey),
+        routeModeParam
+          ? parseCelebrationMode(routeModeParam)
+          : preferredChoice.mode,
+        eveningCtx,
       );
-      const preferredFormula = await getPreferredCeiMassFormula(dateKey);
-      const formula = routeFormulaParam !== 1 ? routeFormulaParam : preferredFormula;
+      const formula =
+        routeFormulaParam !== 1 ? routeFormulaParam : preferredChoice.formula;
       const saved = await loadSession(dateKey, mode, formula);
       if (cancelled || !saved) return;
       setCeiMassFormula(formula);
@@ -573,12 +577,15 @@ function CelebraScreenInner() {
         setActiveOptionalSaintId(null);
         const dateParam = routeDateParam;
         const provisionalKey = dateParam || todayStr();
-        const preferredFormula = await getPreferredCeiMassFormula(provisionalKey);
+        const eveningCtx = getMassEveningChoiceContextForISO(provisionalKey);
+        const preferredChoice = await getPreferredCeiMassChoice(provisionalKey);
         const massFormula =
-          routeFormulaParam !== 1 ? routeFormulaParam : preferredFormula;
+          routeFormulaParam !== 1 ? routeFormulaParam : preferredChoice.formula;
         const mode = coerceCelebrationMode(
-          parseCelebrationMode(routeModeParam),
-          getMassEveningChoiceContextForISO(provisionalKey),
+          routeModeParam
+            ? parseCelebrationMode(routeModeParam)
+            : preferredChoice.mode,
+          eveningCtx,
         );
         const [lit, parts, pr, pe, acc, bless] = await Promise.all([
           dateParam

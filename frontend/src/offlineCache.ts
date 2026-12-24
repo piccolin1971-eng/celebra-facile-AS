@@ -197,6 +197,28 @@ export async function listCachedMassFormulaNumbers(date: string): Promise<number
   return [...new Set(out)].sort((a, b) => a - b);
 }
 
+export async function removeLiturgyEntry(
+  date: string,
+  mode: CelebrationMode = "calendar_day",
+  formula?: CeiMassFormula,
+): Promise<void> {
+  try {
+    let indexId = mode === "calendar_day" ? date : `${date}:${mode}`;
+    if (mode === "calendar_day" && formula && formula !== 1) {
+      indexId = `${date}:m${formula}`;
+    }
+    await AsyncStorage.removeItem(liturgyStorageKey(date, mode, formula));
+    await AsyncStorage.removeItem(legacyLiturgyStorageKey(date, mode, formula));
+    const index = await getLiturgyIndex();
+    await AsyncStorage.setItem(
+      INDEX_KEY,
+      JSON.stringify(index.filter((e) => e.date !== indexId)),
+    );
+  } catch (e) {
+    console.log("removeLiturgyEntry error:", e);
+  }
+}
+
 export async function removeLiturgy(date: string): Promise<void> {
   try {
     await AsyncStorage.removeItem(storageKeyFromIndexId(date));

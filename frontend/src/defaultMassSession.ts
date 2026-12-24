@@ -69,16 +69,13 @@ export function buildDefaultMassSession(args: {
   };
 }
 
-/** Se manca una sessione per data+modo, la crea con i default del giorno (prepSource: subito).
- *  Non sovrascrive: prefazio/PE già scelti restano per tutta la giornata. */
+/** Se manca una sessione per data+modo (o è di un'altra celebrazione), la crea con i default
+ *  del giorno (prepSource: subito). Altrimenti prefazio/PE già scelti restano. */
 export async function ensureQuickCelebrateSession(
   dateISO: string,
   mode: CelebrationMode,
   massFormula: import("./liturgyScraper").CeiMassFormula = 1,
 ): Promise<MassSession> {
-  const existing = await loadSession(dateISO, mode, massFormula);
-  if (existing) return existing;
-
   const [lit, pr, bless] = await Promise.all([
     api.liturgyForDate(dateISO, mode, massFormula),
     api.prefaces(),
@@ -91,10 +88,18 @@ export async function ensureQuickCelebrateSession(
     solemnBlessings: bless.blessings || [],
     eveningCtx: getMassEveningChoiceContextForISO(dateISO),
   });
-  const withFormula: MassSession =
-    mode === "calendar_day" && massFormula !== 1
-      ? { ...session, ceiMassFormula: massFormula }
-      : session;
+  // Stessa celebrazione: le scelte già fatte (prefazio, PE, congedo…) restano.
+  // Se il titolo è cambiato, la sessione salvata è vecchia e si rifà.
+  const existing = await loadSession(dateISO, mode, massFormula);
+  if (existing && existing.liturgyTitle === session.liturgyTitle) return existing;
+
+  const withFormula: MassSession = {
+    ...session,
+    prepSource: "subito",
+    ...(mode === "calendar_day" && massFormula !== 1
+      ? { ceiMassFormula: massFormula }
+      : {}),
+  };
   await saveSession(dateISO, mode, withFormula, massFormula);
   return withFormula;
 }

@@ -77,12 +77,24 @@ function vigilCacheLooksValid(
   raw: Awaited<ReturnType<typeof loadLiturgy>>,
   mode: CelebrationMode,
   date: string,
+  massFormula: CeiMassFormula = 1,
 ): boolean {
-  if (!raw || mode === "calendar_day") return true;
+  if (!raw) return false;
+  const storedFormula = Number(raw.ceiMassFormula ?? 1);
+  if (storedFormula !== massFormula) return false;
+
   const evening = getMassEveningChoiceContext(parseLocalDate(date));
-  if (!evening) return true;
   const title = (raw.title || "").trim();
   if (!title) return false;
+
+  if (mode === "calendar_day") {
+    if (!evening?.hasVigilProper) return true;
+    if (isVigilOrVespertineMass(title)) return false;
+    if (celebrationTitlesMatch(title, eveningFestiveTitle(evening))) return false;
+    return true;
+  }
+
+  if (!evening) return true;
   const festive = eveningFestiveTitle(evening);
   if (mode === "vigil_proper") {
     return isVigilOrVespertineMass(title) || celebrationTitlesMatch(title, festive);
@@ -98,7 +110,13 @@ function liturgyFromStorage(
   mode: CelebrationMode,
 ): Liturgy | null {
   if (!local || !Array.isArray(local.readings) || local.readings.length === 0) return null;
-  const withMode = { ...local, celebrationMode: mode };
+  const withMode = {
+    ...local,
+    celebrationMode: mode,
+    ...(local.season?.season === "Natale" && local.date?.slice(5, 7) === "01"
+      ? { season: getLiturgicalSeason(parseLocalDate(local.date)) }
+      : {}),
+  };
   return fillMissingFeastSecondReading({
     ...reconcileLiturgyColors(withMode),
     fromLocalCache: true,
@@ -113,7 +131,7 @@ async function liturgyForDateCached(
 ): Promise<Liturgy> {
   try {
     const raw = await loadLiturgy(date, mode, massFormula);
-    if (raw && vigilCacheLooksValid(raw, mode, date)) {
+    if (raw && vigilCacheLooksValid(raw, mode, date, massFormula)) {
       const cached = liturgyFromStorage(raw, mode);
       if (cached) return cached;
     }
@@ -221,7 +239,7 @@ export async function resolveCeiCelebrationStripMeta(
 ): Promise<{ title: string; liturgicalColor: string }> {
   try {
     const raw = await loadLiturgy(date, mode, massFormula);
-    if (raw && vigilCacheLooksValid(raw, mode, date)) {
+    if (raw && vigilCacheLooksValid(raw, mode, date, massFormula)) {
       const reconciled = reconcileLiturgyColors({
         ...(raw as LocalLiturgy),
         date,
@@ -268,7 +286,7 @@ export async function getCeiMassFormulaOptions(date: string): Promise<CeiMassFor
     const d = parseLocalDate(date);
     const html = await fetchCeiHtml(d);
     if (!html) return [];
-    const opts = listCeiMassFormulaOptionsFromHtml(html);
+    const opts = listCeiMassFormulaOptionsFromHtml(html, d);
     return opts.length >= 2 ? opts : [];
   } catch {
     return [];
@@ -280,15 +298,15 @@ export async function cacheAllCeiMassFormulasForDate(date: string): Promise<void
   const d = parseLocalDate(date);
   const html = await fetchCeiHtml(d);
   if (!html) return;
-  const opts = listCeiMassFormulaOptionsFromHtml(html);
+  const opts = listCeiMassFormulaOptionsFromHtml(html, d);
   if (opts.length < 2) return;
   await Promise.all(
     opts.map(async (o) => {
-      const existing = await loadLiturgy(date, "calendar_day", o.formula);
+      const existing = await loadLiturgy(date, o.mode, o.formula);
       if (existing?.readings?.length) return;
-      const data = await getFullLiturgyByDateStr(date, "calendar_day", o.formula);
+      const data = await getFullLiturgyByDateStr(date, o.mode, o.formula);
       if (data?.readings?.length) {
-        await saveLiturgy(date, data, "calendar_day", o.formula);
+        await saveLiturgy(date, data, o.mode, o.formula);
       }
     }),
   );

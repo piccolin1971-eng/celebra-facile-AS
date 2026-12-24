@@ -138,7 +138,9 @@ export function getLiturgicalSeason(d: Date): { season: string; color: string; c
   const christmas = new Date(y, 11, 25).getTime();
   if (t >= adventStart && t < christmas)
     return { season: "Avvento", color: "viola", color_hex: COLOR_MAP.viola };
-  if (t >= christmas || (m === 1 && dateNum <= 13))
+  // Natale fino al Battesimo del Signore: la domenica dopo il 6 gennaio.
+  const baptismDay = 13 - new Date(y, 0, 6).getDay();
+  if (t >= christmas || (m === 1 && dateNum <= baptismDay))
     return { season: "Natale", color: "bianco", color_hex: COLOR_MAP.bianco };
 
   const easter = computeEasterSunday(y);
@@ -165,6 +167,8 @@ export function numberedSeasonSundayTitle(d: Date): string | null {
   if (d.getDay() !== 0) return null;
   const day = startOfDay(d);
   const y = day.getFullYear();
+
+  if (day.getMonth() === 0 && day.getDate() >= 7 && day.getDate() <= 13) return "Battesimo del Signore";
 
   const advent = firstAdventSunday(y);
   const christmas = new Date(y, 11, 25);

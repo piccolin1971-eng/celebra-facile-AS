@@ -6,7 +6,8 @@ import {
   StyleSheet,
   Platform,
 } from "react-native";
-import type { CeiMassFormula, CeiMassFormulaOption } from "../liturgyScraper";
+import type { CeiMassFormulaOption } from "../liturgyScraper";
+import { ceiMassChoiceKey, choicesEqual, type CeiMassChoice } from "../ceiMassChoices";
 import { ACTION_MIN_HEIGHT, ACTION_TITLE_WEIGHT } from "../uiActionTokens";
 
 type ThemeColors = {
@@ -19,24 +20,21 @@ type ThemeColors = {
 
 type Props = {
   options: CeiMassFormulaOption[];
-  activeFormula: CeiMassFormula;
-  onPick: (formula: CeiMassFormula) => void;
+  activeChoice: CeiMassChoice;
+  onPick: (choice: CeiMassChoice) => void;
   colors: ThemeColors;
   fontSize: number;
 };
 
 const webClickable = Platform.OS === "web" ? ({ cursor: "pointer" } as const) : undefined;
 
-/** Come i flagBtn in Home («Celebra subito», Ore, …). */
 const FLAG_BTN_MIN_HEIGHT = Math.round(ACTION_MIN_HEIGHT * 1.05);
-
-/** Cornice selezione: visibile su temi scuri e chiari. */
 const SELECTED_BORDER_WIDTH = 6;
 const DEFAULT_BORDER_WIDTH = 3;
 
 export function CeiMassFormulaChoice({
   options,
-  activeFormula,
+  activeChoice,
   onPick,
   colors,
   fontSize,
@@ -57,10 +55,13 @@ export function CeiMassFormulaChoice({
       </Text>
       <View style={styles.stack}>
         {options.map((opt) => {
-          const selected = activeFormula === opt.formula;
+          const choice: CeiMassChoice = { mode: opt.mode, formula: opt.formula };
+          const selected = choicesEqual(activeChoice, choice);
+          const key = ceiMassChoiceKey(choice);
+          const sub = opt.entranceAntiphon?.trim() || "";
           return (
             <TouchableOpacity
-              key={opt.formula}
+              key={key}
               style={[
                 styles.chip,
                 {
@@ -68,14 +69,14 @@ export function CeiMassFormulaChoice({
                   borderWidth: selected ? SELECTED_BORDER_WIDTH : DEFAULT_BORDER_WIDTH,
                 },
               ]}
-              onPress={() => onPick(opt.formula)}
+              onPress={() => onPick(choice)}
               accessibilityRole="button"
               accessibilityState={{ selected }}
-              accessibilityLabel={`Messa ${opt.formula}, ${opt.entranceAntiphon || `formulario ${opt.formula}`}`}
-              testID={`cei-mass-formula-${opt.formula}`}
+              accessibilityLabel={`${opt.shortLabel}${sub ? `, ${sub}` : ""}`}
+              testID={`cei-mass-formula-${key.replace(/:/g, "-")}`}
               {...webClickable}
             >
-              <Text style={styles.chipLine} numberOfLines={1} ellipsizeMode="tail">
+              <Text style={styles.chipLine} numberOfLines={2} ellipsizeMode="tail">
                 <Text
                   style={[
                     styles.chipLabel,
@@ -86,13 +87,15 @@ export function CeiMassFormulaChoice({
                     },
                   ]}
                 >
-                  {`Messa ${opt.formula} · `}
+                  {opt.shortLabel}
                 </Text>
-                <Text
-                  style={[styles.chipSub, { fontSize: subSize, lineHeight: titleLineHeight }]}
-                >
-                  {opt.entranceAntiphon || `Formulario ${opt.formula}`}
-                </Text>
+                {sub ? (
+                  <Text
+                    style={[styles.chipSub, { fontSize: subSize, lineHeight: titleLineHeight }]}
+                  >
+                    {`\n${sub}`}
+                  </Text>
+                ) : null}
               </Text>
             </TouchableOpacity>
           );
@@ -139,9 +142,7 @@ function makeStyles(colors: ThemeColors, fontSize: number) {
     },
     chipLabel: {
       fontWeight: ACTION_TITLE_WEIGHT,
-      letterSpacing: Math.round(fontSize * 0.06),
-      fontVariant: ["small-caps"],
-      ...(Platform.OS === "web" ? ({ fontVariant: "small-caps" } as const) : {}),
+      letterSpacing: Math.round(fontSize * 0.04),
     },
     chipSub: {
       fontWeight: "600",

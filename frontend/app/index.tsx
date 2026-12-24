@@ -13,6 +13,7 @@ import {
   type UiChrome,
 } from "../src/uiStyleChrome";
 import { api, Preface, EucharisticPrayer, PrefetchProgress } from "../src/api";
+import { removeLiturgyEntry } from "../src/offlineCache";
 import { localDateStr, italianDateLabel, italianMonthName, italianWeekdayName, addDays, dayOffsetFromToday, parseLocalDate } from "../src/dateUtils";
 import { LiturgyDayBanner } from "../src/components/LiturgyDayBanner";
 import { HomeSessionSummary } from "../src/components/HomeSessionSummary";
@@ -33,9 +34,11 @@ import {
   parseCelebrationMode,
 } from "../src/massSession";
 import {
-  getPreferredCeiMassFormula,
-  setPreferredCeiMassFormula,
+  getPreferredCeiMassChoice,
+  matchPreferredChoice,
+  setPreferredCeiMassChoice,
 } from "../src/ceiMassFormulaPreference";
+import type { CeiMassChoice } from "../src/ceiMassChoices";
 import { CeiMassFormulaChoice } from "../src/components/CeiMassFormulaChoice";
 import {
   stripCeiMassFormulaFromTitle,
@@ -168,8 +171,12 @@ export default function Home() {
   } = useSettings();
   const [selectedDateISO, setSelectedDateISO] = useState(() => localDateStr(new Date()));
   const [sessions, setSessions] = useState<MassSession[]>([]);
-  const [ceiMassFormula, setCeiMassFormula] = useState<CeiMassFormula>(1);
+  const [ceiMassChoice, setCeiMassChoice] = useState<CeiMassChoice>({
+    mode: "calendar_day",
+    formula: 1,
+  });
   const [massFormulaOptions, setMassFormulaOptions] = useState<CeiMassFormulaOption[]>([]);
+  const ceiMassFormula = ceiMassChoice.formula;
   const [selectedCelebrateMode, setSelectedCelebrateMode] = useState<CelebrationMode | null>(null);
   const [preparedCounts, setPreparedCounts] = useState<Record<string, number>>({});
   const [celebrateDialogVisible, setCelebrateDialogVisible] = useState(false);
@@ -418,13 +425,19 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [formula, opts] = await Promise.all([
-        getPreferredCeiMassFormula(selectedDateISO),
+      const [preferred, opts] = await Promise.all([
+        getPreferredCeiMassChoice(selectedDateISO),
         api.getCeiMassFormulaOptions(selectedDateISO),
       ]);
       if (cancelled) return;
-      setCeiMassFormula(formula);
       setMassFormulaOptions(opts);
+      const choice =
+        opts.length >= 2 ? matchPreferredChoice(opts, preferred) : preferred;
+      setCeiMassChoice(choice);
+      if (opts.length >= 2) {
+        setSelectedCelebrateMode(choice.mode);
+        void saveCelebratePick(selectedDateISO, choice.mode);
+      }
     })();
     return () => {
       cancelled = true;
@@ -438,8 +451,8 @@ export default function Home() {
       try {
         const title = await api.resolveCeiCelebrationTitle(
           selectedDateISO,
-          "calendar_day",
-          ceiMassFormula,
+          ceiMassChoice.mode,
+          ceiMassChoice.formula,
         );
         if (!cancelled) setCeiDayTitle(title);
       } catch (e) {
@@ -449,7 +462,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [selectedDateISO, ceiMassFormula]);
+  }, [selectedDateISO, ceiMassChoice.mode, ceiMassChoice.formula]);
 
   useEffect(() => {
     let cancelled = false;
@@ -537,19 +550,35 @@ export default function Home() {
   const optionalSaintNavParam = (): { optionalSaint?: string } =>
     activeOptionalSaintId ? { optionalSaint: activeOptionalSaintId } : {};
 
-  const massFormulaNavParam = (): { formula?: string } =>
-    !activeOptionalSaintId && massFormulaOptions.length >= 2
-      ? { formula: String(ceiMassFormula) }
-      : {};
+  const massFormulaNavParam = (): { mode?: string; formula?: string } => {
+    if (activeOptionalSaintId || massFormulaOptions.length < 2) return {};
+    const out: { mode?: string; formula?: string } = {
+      formula: String(ceiMassChoice.formula),
+    };
+    if (ceiMassChoice.mode !== "calendar_day") out.mode = ceiMassChoice.mode;
+    return out;
+  };
 
-  const handleMassFormulaPick = useCallback(
-    async (formula: CeiMassFormula) => {
-      if (formula === ceiMassFormula) return;
+  const handleMassChoicePick = useCallback(
+    async (choice: CeiMassChoice) => {
+      if (
+        choice.mode === ceiMassChoice.mode &&
+        choice.formula === ceiMassChoice.formula
+      ) {
+        return;
+      }
       void triggerAppHaptic("light");
-      await setPreferredCeiMassFormula(selectedDateISO, formula);
-      setCeiMassFormula(formula);
+      await setPreferredCeiMassChoice(selectedDateISO, choice);
+      setCeiMassChoice(choice);
+      setSelectedCelebrateMode(choice.mode);
+      await saveCelebratePick(selectedDateISO, choice.mode);
+      await Promise.all([
+        removeLiturgyEntry(selectedDateISO, choice.mode, choice.formula),
+        removeLiturgyEntry(selectedDateISO, ceiMassChoice.mode, ceiMassChoice.formula),
+      ]);
+      void reloadSessions(selectedDateISO, choice.formula);
     },
-    [ceiMassFormula, selectedDateISO],
+    [ceiMassChoice, selectedDateISO, reloadSessions],
   );
 
   const messaMode: CelebrationMode = activeCelebrateMode;
@@ -632,18 +661,20 @@ export default function Home() {
   const openCelebraSubito = async () => {
     if (quickStarting) return;
     void triggerAppHaptic("light");
+    const evening = getMassEveningChoiceContext(parseLocalDate(selectedDateISO));
     const mode =
-      selectedCelebrateMode ??
-      defaultCelebrationModeForDate(
-        parseLocalDate(selectedDateISO),
-        getMassEveningChoiceContext(parseLocalDate(selectedDateISO)),
-      );
+      massFormulaOptions.length >= 2
+        ? ceiMassChoice.mode
+        : (selectedCelebrateMode ??
+          defaultCelebrationModeForDate(parseLocalDate(selectedDateISO), evening));
+    const formula =
+      massFormulaOptions.length >= 2 ? ceiMassChoice.formula : ceiMassFormula;
     setQuickStarting(true);
     try {
       if (activeOptionalSaintId) {
         await ensureQuickCelebrateOptionalSaintSession(selectedDateISO, activeOptionalSaintId);
       } else {
-        await ensureQuickCelebrateSession(selectedDateISO, mode, ceiMassFormula);
+        await ensureQuickCelebrateSession(selectedDateISO, mode, formula);
       }
       const navParams: {
         date?: string;
@@ -1043,13 +1074,11 @@ export default function Home() {
           </View>
         ) : null}
 
-        {!eveningCtx &&
-        !activeOptionalSaintId &&
-        massFormulaOptions.length >= 2 ? (
+        {!activeOptionalSaintId && massFormulaOptions.length >= 2 ? (
           <CeiMassFormulaChoice
             options={massFormulaOptions}
-            activeFormula={ceiMassFormula}
-            onPick={(f) => void handleMassFormulaPick(f)}
+            activeChoice={ceiMassChoice}
+            onPick={(c) => void handleMassChoicePick(c)}
             colors={colors}
             fontSize={fontSize}
           />

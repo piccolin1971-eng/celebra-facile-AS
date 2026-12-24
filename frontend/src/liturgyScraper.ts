@@ -20,6 +20,8 @@ import {
   type MassEveningChoiceContext,
 } from "./massEveningContext";
 import type { CelebrationMode } from "./massSession";
+import { filterMassChunksForMode } from "./liturgicalColorUtils";
+import { ceiMassChoiceKey, shortLabelFromCeiMassTitle } from "./ceiMassChoices";
 import { localDateStr, parseLocalDate } from "./dateUtils";
 import { normalizeTypewriterCapAccents } from "./litTextNormalize";
 import { withRetries } from "./fetchRetry";
@@ -46,7 +48,9 @@ export function stripCeiMassFormulaFromTitle(title: string): string {
 
 export type CeiMassFormulaOption = {
   formula: CeiMassFormula;
+  mode: CelebrationMode;
   title: string;
+  shortLabel: string;
   entranceAntiphon: string;
 };
 
@@ -57,20 +61,62 @@ export function entranceAntiphonFromCeiMassChunk(chunkHtml: string): string {
   return (ant.subtitle || ant.body.split("\n")[0] || "").trim();
 }
 
-/** Opzioni Messa N se presenti sulla pagina (stessa festa, formule diverse); altrimenti []. */
-export function listCeiMassFormulaOptionsFromHtml(html: string): CeiMassFormulaOption[] {
-  const chunks = extractH3Chunks(html);
-  const byFormula = new Map<number, CeiMassFormulaOption>();
-  for (const c of chunks) {
-    const formula = parseCeiMassFormulaFromTitle(c.title);
-    if (!formula || byFormula.has(formula)) continue;
-    byFormula.set(formula, {
+function isLikelyMassChunk(chunk: { title: string; chunk: string }): boolean {
+  if (entranceAntiphonFromCeiMassChunk(chunk.chunk)) return true;
+  return /<h2[^>]*>[\s\S]*?colletta/i.test(chunk.chunk);
+}
+
+/** Opzioni messa CEI (≥ 2); altrimenti []. */
+export function listCeiMassFormulaOptionsFromHtml(
+  html: string,
+  targetDate: Date,
+): CeiMassFormulaOption[] {
+  const massChunks = extractH3Chunks(html)
+    .filter(isLikelyMassChunk)
+    .filter((c) => !/memoria\s+facoltativa/i.test(c.title));
+  if (massChunks.length < 2) return [];
+
+  const eveningCtx = getMassEveningChoiceContext(targetDate);
+  const options: CeiMassFormulaOption[] = [];
+  const seen = new Set<string>();
+
+  const push = (
+    mode: CelebrationMode,
+    formula: CeiMassFormula,
+    title: string,
+    chunk: string,
+  ) => {
+    const key = ceiMassChoiceKey({ mode, formula });
+    if (seen.has(key)) return;
+    seen.add(key);
+    options.push({
+      mode,
       formula,
-      title: c.title,
-      entranceAntiphon: entranceAntiphonFromCeiMassChunk(c.chunk),
+      title,
+      shortLabel: shortLabelFromCeiMassTitle(title),
+      entranceAntiphon: entranceAntiphonFromCeiMassChunk(chunk),
+    });
+  };
+
+  if (eveningCtx?.hasVigilProper) {
+    const cal = filterMassChunksForMode(massChunks, "calendar_day", eveningCtx);
+    const vig = filterMassChunksForMode(massChunks, "vigil_proper", eveningCtx);
+    if (cal.length) push("calendar_day", 1, cal[0].title, cal[0].chunk);
+    if (vig.length) push("vigil_proper", 1, vig[0].title, vig[0].chunk);
+  } else if (eveningCtx) {
+    const cal = filterMassChunksForMode(massChunks, "calendar_day", eveningCtx);
+    const sol = filterMassChunksForMode(massChunks, "solemnity_day", eveningCtx);
+    if (cal.length) push("calendar_day", 1, cal[0].title, cal[0].chunk);
+    if (sol.length) push("solemnity_day", 1, sol[0].title, sol[0].chunk);
+  } else {
+    const pool = filterMassChunksForMode(massChunks, "calendar_day", null);
+    pool.forEach((c, i) => {
+      const formula = parseCeiMassFormulaFromTitle(c.title) ?? i + 1;
+      push("calendar_day", formula, c.title, c.chunk);
     });
   }
-  return [...byFormula.values()].sort((a, b) => a.formula - b.formula);
+
+  return options.length >= 2 ? options : [];
 }
 
 export type Reading = {
@@ -213,6 +259,27 @@ export function isBibleSiglaLine(line: string): boolean {
   );
 }
 
+/** Riga fonte lettura CEI (es. «Dal libro…», «Dal Vangelo…»), non versetto che inizia con «Dalla…». */
+export function isCeiReadingSourceLine(line: string): boolean {
+  const t = line.trim();
+  if (!t) return false;
+  if (isBibleSiglaLine(t)) return true;
+  return /^(?:Dal|Dalla|Dagli|Dall['’])\s+(?:libro|libri|Vangelo|lettera|secondo|primo|sacro|Atti|«)/i.test(
+    t,
+  );
+}
+
+function findIntroSplitBeforeCeiSource(text: string): number {
+  let pos = 0;
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0 && isCeiReadingSourceLine(lines[i])) return pos;
+    pos += lines[i].length;
+    if (i < lines.length - 1) pos += 1;
+  }
+  return -1;
+}
+
 const GLUED_ABBR =
   "1Cor|2Cor|1Ts|2Ts|1Tm|2Tm|1Pt|2Pt|1Gv|2Gv|3Gv|1Sam|2Sam|1Re|2Re|1Cr|2Cr|1Mac|2Mac|Mt|Mc|Lc|Gv|At|Rm|Gal|Ef|Fil|Col|Tt|Fm|Eb|Gc|Gd|Ap|Gen|Es|Lv|Nm|Dt|Gs|Gdc|Rt|Esd|Ne|Tb|Gdt|Est|Gb|Sal|Pr|Qo|Ct|Sap|Sir|Is|Ger|Lam|Bar|Ez|Dn|Os|Gl|Am|Abd|Gio|Mi|Na|Ab|Sof|Ag|Zc|Ml";
 
@@ -251,7 +318,7 @@ export function extractReference(fullText: string, rtype: string): [string, stri
     return [`${glued.intro} (${glued.sigla})`, body];
   }
   // Il CEI mette spesso la sigla a capo, anche con lettere (43b), «;» o senza virgola («Fm 7-20»).
-  if (/^(Dal|Dalla|Dagli|Dall['’])/i.test(introLine)) {
+  if (isCeiReadingSourceLine(introLine)) {
     let i = 1;
     while (i < lines.length && !lines[i].trim()) i += 1;
     const sigla = (lines[i] || "").trim();
@@ -261,10 +328,17 @@ export function extractReference(fullText: string, rtype: string): [string, stri
       return [`${introLine} (${sigla})`, lines.slice(i).join("\n").trim()];
     }
   }
-  // Fallback: prima riga se breve
+  // Fallback: prima riga solo se sembra riferimento (il CEI spezza spesso il testo biblico a capo).
   const firstNl = fullText.indexOf("\n");
   if (firstNl > 0 && firstNl < 100) {
-    return [fullText.slice(0, firstNl).trim(), fullText.slice(firstNl + 1).trim()];
+    const first = fullText.slice(0, firstNl).trim();
+    const looksLikeRef =
+      isCeiReadingSourceLine(first) ||
+      /^\d+\.\s/.test(first) ||
+      /\b(Lettura|Leggenda)\b/i.test(first);
+    if (looksLikeRef) {
+      return [first, fullText.slice(firstNl + 1).trim()];
+    }
   }
   return ["", fullText];
 }
@@ -282,17 +356,17 @@ export function parseReadingAlternativeBlock(
   rtype: string,
 ): ReadingAlternativeParts {
   const trimmed = fullText.trim();
-  const m = trimmed.match(/\n(?=(?:Dal(?:la|l')?|Dagli?|Dall['’])\s)/i);
-  if (m && m.index! > 0) {
-    const intro = trimmed.slice(0, m.index).trim();
-    const [ref, body] = extractReference(trimmed.slice(m.index + 1).trim(), rtype);
+  const splitAt = findIntroSplitBeforeCeiSource(trimmed);
+  if (splitAt > 0) {
+    const intro = trimmed.slice(0, splitAt).trim();
+    const [ref, body] = extractReference(trimmed.slice(splitAt).trim(), rtype);
     return { ref, body, intro };
   }
   const [ref, body] = extractReference(trimmed, rtype);
   return { ref, body, intro: "" };
 }
 
-function extractH3Chunks(html: string): Array<{ title: string; chunk: string }> {
+export function extractH3Chunks(html: string): Array<{ title: string; chunk: string }> {
   const h3Re = /<h3[^>]*class="[^"]*single_title[^"]*"[^>]*>([\s\S]*?)<\/h3>/gi;
   const headers: Array<{ title: string; after: number; start: number }> = [];
   let m: RegExpExecArray | null;
@@ -342,14 +416,17 @@ function pickChunkForMode(
 ): { title: string; chunk: string } | null {
   if (chunks.length === 0) return null;
 
-  if (massFormula) {
+  if (massFormula && massFormula >= 1) {
     const byFormula = chunks.find(
       (c) => parseCeiMassFormulaFromTitle(c.title) === massFormula,
     );
     if (byFormula) return byFormula;
+    const pool = filterMassChunksForMode(chunks, mode, eveningCtx);
+    const idx = massFormula - 1;
+    if (idx >= 0 && idx < pool.length) return pool[idx];
   }
 
-  if (colorBlock) {
+  if (colorBlock && !(massFormula && massFormula > 1)) {
     const matched = chunks.find((c) => celebrationTitlesMatch(c.title, colorBlock.title));
     if (matched) return matched;
   }
@@ -408,8 +485,16 @@ function resolveLiturgyFromCeiHtmlInternal(
   if (!primaryChunk) return null;
 
   const readings = readingsFromHtmlChunk(primaryChunk.chunk);
-  const title = colorBlock?.title || primaryChunk.title;
+  const multiOnPage =
+    filterMassChunksForMode(chunks, mode, eveningCtx).length >= 2 ||
+    (massFormula != null && massFormula > 1);
+  const chunkColor =
+    colorBlocks.find((b) => celebrationTitlesMatch(b.title, primaryChunk.title)) ?? null;
+  const title = multiOnPage
+    ? primaryChunk.title
+    : colorBlock?.title || primaryChunk.title;
   const liturgical_color =
+    chunkColor?.color ||
     colorBlock?.color ||
     resolveCeiPrimaryCelebration(html, extractOgTitle(html)).color ||
     "";

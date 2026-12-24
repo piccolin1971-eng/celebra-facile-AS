@@ -237,6 +237,40 @@ export function pickCeiMassBlockForMode(
   return pickPrimaryCeiMassBlock(blocks, eveningCtx);
 }
 
+type HtmlMassChunk = { title: string; chunk: string };
+
+/** Blocchi h3 da usare per Messa N / notte–aurora–giorno / feria vs vigilia. */
+export function filterMassChunksForMode(
+  chunks: HtmlMassChunk[],
+  mode: import("./massSession").CelebrationMode,
+  eveningCtx: MassEveningChoiceContext | null | undefined,
+): HtmlMassChunk[] {
+  if (chunks.length === 0) return [];
+
+  const festiveTitle = eveningCtx ? eveningFestiveTitle(eveningCtx) : "";
+
+  if (mode === "vigil_proper") {
+    return chunks.filter((c) => isVigilOrVespertineMass(c.title));
+  }
+
+  if (eveningCtx && (mode === "solemnity_day" || mode === "sunday_day")) {
+    return chunks.filter(
+      (c) =>
+        !isVigilOrVespertineMass(c.title) && celebrationTitlesMatch(c.title, festiveTitle),
+    );
+  }
+
+  if (eveningCtx && mode === "calendar_day") {
+    return chunks.filter((c) => {
+      if (isVigilOrVespertineMass(c.title)) return false;
+      if (festiveTitle && celebrationTitlesMatch(c.title, festiveTitle)) return false;
+      return true;
+    });
+  }
+
+  return chunks;
+}
+
 /** Titolo della Messa del giorno: primo h3 della pagina CEI (non il <title> HTML). */
 export function extractPrimaryCelebrationTitleFromCeiHtml(html: string): string | null {
   const h3Re = /<h3[^>]*class="[^"]*single_title[^"]*"[^>]*>([\s\S]*?)<\/h3>/i;

@@ -2,6 +2,10 @@
  * Helper per accedere all'Orazionale per la Preghiera Universale (CEI 2020).
  * I dati sono bundlati nell'APK come JSON statico.
  */
+import { celebratedDateISO } from "./massEveningContext";
+import type { CelebrationMode } from "./massSession";
+import { getObservedSaintsForDate } from "./localLiturgy";
+import { parseLocalDate } from "./dateUtils";
 import orazionaleData from "./data/orazionale.json";
 import { resolveOrazionalePrayerId } from "./orazionaleFeastMap";
 
@@ -85,6 +89,11 @@ export function suggestPrayerForLiturgy(liturgy: {
   season?: { season?: string };
 } | null | undefined): string | undefined {
   if (!liturgy) return undefined;
+
+  const celebrated = celebratedDateISO(liturgy.date, (liturgy as { celebrationMode?: CelebrationMode }).celebrationMode);
+  if (celebrated && celebrated !== liturgy.date) {
+    liturgy = { ...liturgy, date: celebrated, saints: getObservedSaintsForDate(parseLocalDate(celebrated)), celebrationMode: "calendar_day" } as typeof liturgy;
+  }
 
   const data = orazionaleData as Record<string, OrazionalePrayer[]>;
   const proprio = data.proprio_tempo || [];

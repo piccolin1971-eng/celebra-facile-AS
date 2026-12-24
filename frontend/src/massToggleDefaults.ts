@@ -94,5 +94,10 @@ export function getMassToggleDefaults(
     showGloria = false;
   }
 
+  // Ottava di Natale (29-31 dicembre): si dice il Gloria.
+  const md = (liturgy.date || "").slice(5);
+  const evening = (liturgy as { celebrationMode?: CelebrationMode }).celebrationMode;
+  if ((!evening || evening === "calendar_day") && md >= "12-29" && md <= "12-31") showGloria = true;
+
   return { showGloria, showCredo, showOrazionalePray };
 }
