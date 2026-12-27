@@ -322,9 +322,11 @@ export function OreBlocksView({
           inPrecesSection = false;
           inPreces = false;
         }
+        const prev = i > 0 ? blocks[i - 1] : null;
         const node = renderBlock(
           b,
           i,
+          prev,
           body,
           fontSize,
           lineHeight,
@@ -362,6 +364,7 @@ export function OreBlocksView({
 function renderBlock(
   b: OreBlock,
   i: number,
+  prev: OreBlock | null,
   body: { fontFamily: string; fontSize: number; lineHeight: number; color: string },
   fontSize: number,
   lineHeight: number,
@@ -715,8 +718,24 @@ function renderBlock(
     );
   }
   if (b.k === "prose") {
+    const altAnt =
+      prev?.k === "omit" && /^Oppure\s*:?\s*$/i.test(prev.text.trim());
     return (
-      <Text key={i} style={[body, { marginTop: em(0.85), marginBottom: em(0.45) }]}>
+      <Text
+        key={i}
+        style={[
+          body,
+          altAnt
+            ? {
+                fontFamily: FONT_IT,
+                fontStyle: "italic",
+                color: rubricColor,
+                marginTop: em(0.25),
+                marginBottom: em(0.55),
+              }
+            : { marginTop: em(0.85), marginBottom: em(0.45) },
+        ]}
+      >
         {b.text}
       </Text>
     );

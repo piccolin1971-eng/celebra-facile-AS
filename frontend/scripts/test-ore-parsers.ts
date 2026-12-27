@@ -18,8 +18,9 @@ import {
   ensureBenediciteNoGloriaRubric,
 } from "../src/ore/benediciteRubric";
 import { enrichPsalmHead, enrichPsalmHeads } from "../src/ore/psalmHeadings";
+import { stripCeiMarianTail } from "../src/ore/bundled";
+import { migrateOreBlocks, parseHourHtml } from "../src/ore/parseHour";
 import type { OreBlock } from "../src/ore/types";
-import { parseHourHtml } from "../src/ore/parseHour";
 import { hourNeedsCeiRetry } from "../src/ore/hourCacheHealth";
 import {
   filterOreHymnsForDisplay,
@@ -160,6 +161,73 @@ const ant = `Dal profondo a te grido, o Signore! ${JOIN_CROSS_MARK}`;
       (b.k === "stanza" && b.lines.some((l) => /lascia,?\s*o Signore/i.test(l))),
   );
   assert(nunc, "compieta: Nunc dimittis");
+}
+
+// Coda mariana CEI in prose (ottava Natale / Pasqua): non duplicare con blocco bundled
+{
+  const tail: OreBlock[] = [
+    { k: "prose", text: "Il Signore ci conceda una notte serena. R. Amen." },
+    { k: "prose", text: "Si conclude con un'antifona della Beata Vergine Maria." },
+    { k: "prose", text: "O santa Madre del Redentore, porta dei cieli, stella del mare, soccorri il tuo popolo." },
+    { k: "omit", text: "Oppure:" },
+    { k: "prose", text: "Alma Redemptóris Mater, quæ pérvia cæli porta manes." },
+  ];
+  const out = stripCeiMarianTail(tail);
+  assert(out.length === 1 && out[0].k === "prose" && /notte serena/i.test(out[0].text), "stripCeiMarianTail: prose CEI");
+}
+
+// Compieta festiva: «Oppure» su due prose; chiusura salmo ripete 1 ant. prima del 2 ant.
+{
+  const raw: OreBlock[] = [
+    { k: "rubric", lab: "1 ant.", text: "Pietà di me, o Signore: ascolta la mia preghiera." },
+    { k: "omit", text: "Oppure:" },
+    { k: "prose", text: "In te confido, Signore," },
+    { k: "prose", text: "e in pace mi addormento." },
+    { k: "psalmHead", num: "SALMO 4", name: "x", sub: "", cite: "" },
+    { k: "stanza", lines: ["a * b"] },
+    { k: "rubric", lab: "1 ant.", text: "Pietà di me, o Signore: ascolta la mia preghiera." },
+    { k: "omit", text: "Oppure:" },
+    { k: "prose", text: "In te confido, Signore," },
+    { k: "prose", text: "e in pace mi addormento." },
+    { k: "rubric", lab: "2 ant.", text: "Nella notte, benedite il Signore." },
+  ];
+  const out = migrateOreBlocks(raw);
+  const twoAnt = out.filter((b) => b.k === "rubric" && /2 ant\./i.test(b.lab));
+  const oneAnt = out.filter((b) => b.k === "rubric" && /1 ant\./i.test(b.lab));
+  assert(oneAnt.length === 1, "compieta: una sola apertura 1 ant.");
+  assert(twoAnt.length === 1, "compieta: 2 ant. dopo salmo");
+  const alt = out.find((b) => b.k === "prose" && /In te confido/i.test(b.text));
+  assert(!!alt && /addormento/i.test(alt.text) && !alt.text.includes(", e in"), "compieta: alt oppure unificato");
+}
+
+// Responsorio breve: V. non ingloba la riga «per…» dopo «uomini»
+{
+  const raw: OreBlock[] = [
+    { k: "title", text: "RESPONSORIO BREVE" },
+    {
+      k: "stanza",
+      lines: [
+        "R. Cristo fu in tutto simile ai fratelli, * per rivelare l’amore di Dio.",
+        "Cristo fu in tutto simile ai fratelli, per rivelare l’amore di Dio.",
+        "V. Apparso sulla terra, abitò tra gli uomini",
+        "per rivelare l’amore di Dio.",
+        "Gloria al Padre e al Figlio e allo Spirito Santo.",
+        "Cristo fu in tutto simile ai fratelli, per rivelare l’amore di Dio.",
+      ],
+    },
+  ];
+  const st = migrateOreBlocks(raw).find((b) => b.k === "stanza");
+  assert(st?.k === "stanza", "responsorio: stanza");
+  const vIdx = st.lines.findIndex((l) => /^V\./i.test(l.trim()));
+  assert(vIdx >= 0, "responsorio: V.");
+  assert(
+    st.lines[vIdx + 1]?.trim().startsWith("per rivelare"),
+    "responsorio: «per rivelare…» su riga dopo il V.",
+  );
+  assert(
+    !/^V\.\s.*\sper rivelare l’amore/i.test(st.lines[vIdx].trim()),
+    "responsorio: V. non tutto su una riga",
+  );
 }
 
 // Cantico «Cfr. Col …»: cite staccata, tematica in name (CEI lo_rosso → oro)

@@ -17,6 +17,7 @@ import {
   scrubLoneParenLines,
   splitPsalmTitle,
   stripCeiMarianTail,
+  repairComplineMarianSection,
 } from "./bundled";
 import { ensureBenediciteNoGloriaRubric } from "./benediciteRubric";
 import { enrichPsalmHeads } from "./psalmHeadings";
@@ -1793,7 +1794,11 @@ function mergeResponsoryColumnWraps(blocks: OreBlock[]): OreBlock[] {
         /\b(?:di|del|della|dello|dei|degli|delle|e|ed|a|al|allo|alla|il|lo|la|che|per|con|in|nel|nello|nella)\s*$/i.test(
           prev,
         );
-      if (prev && !verseBreak && !/^(R\.|V\.|Gloria\b)/i.test(t) && (lower || dangling)) {
+      // Non unire al V. solo per minuscola sulla riga dopo («…uomini» / «per rivelare…»).
+      // Resta l’unione su preposizione sospesa (a capo colonna CEI).
+      const onVLine = !!prev && /^V\.\s/i.test(prev.trim());
+      const merge = dangling || (lower && !onVLine);
+      if (prev && !verseBreak && !/^(R\.|V\.|Gloria\b)/i.test(t) && merge) {
         lines[lines.length - 1] = `${prev} ${t}`;
         return;
       }
@@ -2380,15 +2385,99 @@ function normalizeReadingHeads(blocks: OreBlock[]): OreBlock[] {
   return out;
 }
 
+function salmodiaAntKey(b: OreBlock): string | null {
+  if (b.k !== "rubric" || !/^\d+\s*ant\./i.test(b.lab)) return null;
+  return `${b.lab.replace(/\s+/g, " ").trim()}|${(b.text || "").replace(/\s+/g, " ").trim()}`;
+}
+
+/** «Oppure:» + due righe CEI in prose → una sola frase (antifona alternativa). */
+function mergeOrElseAntiphonAlt(blocks: OreBlock[]): OreBlock[] {
+  const out: OreBlock[] = [];
+  let i = 0;
+  while (i < blocks.length) {
+    const b = blocks[i];
+    if (b.k === "omit" && isOrElseRubric(b.text)) {
+      out.push(b);
+      i += 1;
+      const parts: string[] = [];
+      while (i < blocks.length && blocks[i].k === "prose") {
+        const t = blocks[i].text.trim();
+        if (
+          t.length > 200 ||
+          /^Padre nostro\b/i.test(t) ||
+          /^Si conclude con/i.test(t) ||
+          /^Ave María,?\s*gr[aá]tia plena/i.test(t)
+        )
+          break;
+        parts.push(t.replace(/,\s*$/, ""));
+        i += 1;
+      }
+      if (parts.length) {
+        out.push({ k: "prose", text: `${parts.join(" ").replace(/\s+/g, " ").trim()}.` });
+      }
+      continue;
+    }
+    out.push(b);
+    i += 1;
+  }
+  return out;
+}
+
+/** Antifona ripetuta dopo il salmo (chiusura CEI) prima della successiva: non ripeterla in app. */
+function collapseClosingSalmodiaAntiphon(blocks: OreBlock[]): OreBlock[] {
+  const skipIdx = new Set<number>();
+  for (let i = 0; i < blocks.length; i++) {
+    if (skipIdx.has(i)) continue;
+    const key = salmodiaAntKey(blocks[i]);
+    if (!key || !blocks[i].text) continue;
+    let psalmHeadSeen = false;
+    let stanzasAfterHead = false;
+    for (let j = i + 1; j < blocks.length; j++) {
+      const b = blocks[j];
+      if (b.k === "psalmHead") {
+        psalmHeadSeen = true;
+        stanzasAfterHead = false;
+        continue;
+      }
+      if (psalmHeadSeen && b.k === "stanza") {
+        stanzasAfterHead = true;
+        continue;
+      }
+      const k2 = salmodiaAntKey(b);
+      if (k2 === key && stanzasAfterHead) {
+        let end = j + 1;
+        if (end < blocks.length && blocks[end].k === "omit" && isOrElseRubric(blocks[end].text)) {
+          end += 1;
+          while (end < blocks.length && blocks[end].k === "prose") {
+            const t = blocks[end].text.trim();
+            if (t.length > 200) break;
+            end += 1;
+          }
+        }
+        for (let s = j; s < end; s++) skipIdx.add(s);
+        break;
+      }
+      if (k2 && k2 !== key) break;
+      if (b.k === "title" && !/^\d+\s*ant\./i.test(b.text)) break;
+    }
+  }
+  return blocks.filter((_, idx) => !skipIdx.has(idx));
+}
+
+function normalizeComplineSalmodia(blocks: OreBlock[]): OreBlock[] {
+  return repairComplineMarianSection(collapseClosingSalmodiaAntiphon(mergeOrElseAntiphonAlt(blocks)));
+}
+
 /** Riesegue la normalizzazione letture Ufficio (cache salvata prima dei blocchi readHead). */
 export function migrateOreBlocks(blocks: OreBlock[]): OreBlock[] {
+  const base = mergeResponsoryColumnWraps(repositionPatristicThemeSub(blocks.slice()));
   return normalizeSectionTitles(
     ensureBenediciteNoGloriaRubric(
       reorderReadingHeads(
         splitEmbeddedReadingRefs(
           splitEmbeddedReadingEditions(
             normalizeReadingHeads(
-              applyTonePhrases(repositionPatristicThemeSub(blocks.slice())),
+              applyTonePhrases(normalizeComplineSalmodia(base)),
             ),
           ),
         ),

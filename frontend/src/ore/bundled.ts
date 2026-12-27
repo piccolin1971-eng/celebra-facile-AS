@@ -429,6 +429,49 @@ export function marianAntiphonsForDate(date: Date): string[][] {
   return picked.filter((a, i, arr) => arr.findIndex((b) => b[0] === a[0]) === i);
 }
 
+const CEI_MARIAN_TAIL_OPEN =
+  /^(Ave,? o Maria|O santa Madre|Salve,? Regina|Ave,? regina|Sotto la tua protezione|Regina dei cieli|Alma Redempt)/i;
+
+function isLatinAveMariaLead(t: string): boolean {
+  return /^Ave María,?\s*gr[aá]tia plena/i.test(t.trim());
+}
+
+function isCeiMarianTailStart(b: OreBlock, minIndex: number, index: number): boolean {
+  if (b.k === "title") {
+    return isLatinAveMariaLead(b.text);
+  }
+  if (b.k === "prose") {
+    const t = b.text.trim();
+    if (/^Si conclude con un['’]antifona della Beata Vergine Maria/i.test(t)) return true;
+    if (isLatinAveMariaLead(t)) return true;
+    if (index <= minIndex) return false;
+    return CEI_MARIAN_TAIL_OPEN.test(t);
+  }
+  if (b.k === "stanza") {
+    const t = (b.lines[0] || "").trim();
+    if (isLatinAveMariaLead(t)) return true;
+    if (index <= minIndex) return false;
+    return CEI_MARIAN_TAIL_OPEN.test(t);
+  }
+  return false;
+}
+
+/** Rimuove coda CEI mariana se il blocco `marian` bundled è già presente (cache vecchie). */
+export function repairComplineMarianSection(blocks: OreBlock[]): OreBlock[] {
+  const marIdx = blocks.findIndex((b) => b.k === "marian");
+  if (marIdx < 0) return blocks;
+  let titleIdx = -1;
+  for (let i = marIdx - 1; i >= 0; i--) {
+    if (blocks[i].k === "title" && /ANTIFONE DELLA BEATA VERGINE/i.test(blocks[i].text)) {
+      titleIdx = i;
+      break;
+    }
+  }
+  if (titleIdx < 0) return blocks;
+  const head = stripCeiMarianTail(blocks.slice(0, titleIdx));
+  return [...head, ...blocks.slice(titleIdx)];
+}
+
 /** Tolgie la coda CEI (Ave Maria del giorno + «Si conclude…») prima del blocco bundled. */
 export function stripCeiMarianTail(blocks: OreBlock[]): OreBlock[] {
   let cut = blocks.findIndex(
@@ -438,14 +481,7 @@ export function stripCeiMarianTail(blocks: OreBlock[]): OreBlock[] {
       (b.k === "omit" && /antifona della [Bb]eata [Vv]ergine/i.test(b.text)),
   );
   if (cut < 0) {
-    cut = blocks.findIndex(
-      (b, i) =>
-        i > 8 &&
-        b.k === "stanza" &&
-        /^(Ave,? o Maria|O santa Madre|Salve,? Regina|Ave,? regina|Sotto la tua protezione|Regina dei cieli)/i.test(
-          (b.lines[0] || "").trim(),
-        ),
-    );
+    cut = blocks.findIndex((b, i) => isCeiMarianTailStart(b, 8, i));
   }
   return cut >= 0 ? blocks.slice(0, cut) : blocks;
 }
