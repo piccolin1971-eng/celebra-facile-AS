@@ -302,7 +302,7 @@ export default function OreLeggi() {
         setError(parsed?.error || "Testo non disponibile. Connettiti o scarica 10 giorni dalla Home.");
         return;
       }
-      const raw = repairInvocationsFiduciaLead(migrateOreBlocks(parsed.blocks));
+      const raw = repairInvocationsFiduciaLead(migrateOreBlocks(parsed.blocks, { hour: id }));
       setBlocks(ensureBenediciteNoGloriaRubric(raw));
       setError(parsed.error || "");
     },

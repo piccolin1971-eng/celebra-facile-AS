@@ -201,14 +201,16 @@ async function ingestHtml(
   }
   const parsed = parseHourHtml(html, hour, dateISO);
   const stamped = stampCei(
-    hour === "ufficio" ? { ...parsed, blocks: migrateOreBlocks(parsed.blocks) } : parsed,
+    hour === "ufficio"
+      ? { ...parsed, blocks: migrateOreBlocks(parsed.blocks, { hour: "ufficio" }) }
+      : parsed,
   );
   return { [hour]: stamped, hoursBanner };
 }
 
 function migrateCachedParsed(hour: OreHourId, parsed: ParsedHour): ParsedHour {
   if (hour !== "ufficio" || !parsed.blocks?.length) return parsed;
-  const blocks = migrateOreBlocks(parsed.blocks);
+  const blocks = migrateOreBlocks(parsed.blocks, { hour: "ufficio" });
   if (JSON.stringify(blocks) === JSON.stringify(parsed.blocks)) return parsed;
   return { ...parsed, blocks };
 }

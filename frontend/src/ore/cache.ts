@@ -44,8 +44,12 @@ const PREFIX = "ore_day_";
  * 54: salmodia — apertura/chiusura con croce di congiunzione in coda all’antifona non contano come antifona diversa (no «4 ant.»).
  * 55: lodi/vespri — dopo l’inno non restano strofe duplicate in prosa (hymnConsume con INNO nel versetto).
  * 56: responsorio breve — il versetto V. non assorbe la riga «per…» solo perché inizia con minuscola.
+ * 57: salmodia — ripetizione antifona a fine salmo (Lodi/Vespri/Ufficio); Compieta solo taglio Oppure duplicato.
+ * 58: Compieta — antifona «Oppure» su più righe come CEI/bundled, non prosa unita.
+ * 59: Compieta — ripara in migrate la antifona «Oppure» ancora in cache come prosa unita.
+ * 60: Compieta — ripete dopo il salmo tutto il blocco 1 ant. + Oppure + alternativa (come CEI).
  */
-export const ORE_CACHE_SCHEMA_VERSION = 56;
+export const ORE_CACHE_SCHEMA_VERSION = 60;
 
 const STABLE_KEY_RE = /^ore_day_(\d{4}-\d{2}-\d{2})$/;
 const LEGACY_KEY_RE = /^ore_day_v(\d+)_(\d{4}-\d{2}-\d{2})$/;

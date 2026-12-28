@@ -191,13 +191,33 @@ const ant = `Dal profondo a te grido, o Signore! ${JOIN_CROSS_MARK}`;
     { k: "prose", text: "e in pace mi addormento." },
     { k: "rubric", lab: "2 ant.", text: "Nella notte, benedite il Signore." },
   ];
-  const out = migrateOreBlocks(raw);
+  const out = migrateOreBlocks(raw, { hour: "compieta" });
   const twoAnt = out.filter((b) => b.k === "rubric" && /2 ant\./i.test(b.lab));
   const oneAnt = out.filter((b) => b.k === "rubric" && /1 ant\./i.test(b.lab));
-  assert(oneAnt.length === 1, "compieta: una sola apertura 1 ant.");
+  assert(oneAnt.length === 2, "compieta: apertura e chiusura 1 ant.");
   assert(twoAnt.length === 1, "compieta: 2 ant. dopo salmo");
-  const alt = out.find((b) => b.k === "prose" && /In te confido/i.test(b.text));
-  assert(!!alt && /addormento/i.test(alt.text) && !alt.text.includes(", e in"), "compieta: alt oppure unificato");
+  const oppure = out.filter((b) => b.k === "omit" && /^Oppure\s*:?\s*$/i.test(b.text.trim()));
+  assert(oppure.length === 2, "compieta: Oppure apertura e dopo salmo");
+  const alts = out.filter(
+    (b) => b.k === "stanza" && b.lines.some((l) => /In te confido/i.test(l)),
+  );
+  assert(alts.length === 2, "compieta: antifona alt apertura e chiusura");
+  assert(alts.every((a) => a.k === "stanza" && a.lines.length === 2), "compieta: alt due righe");
+}
+
+// Cache: prosa «Oppure» unita → due righe in strofa
+{
+  const cached: OreBlock[] = [
+    { k: "rubric", lab: "1 ant.", text: "Pietà di me, o Signore: ascolta la mia preghiera." },
+    { k: "omit", text: "Oppure:" },
+    { k: "prose", text: "In te confido, Signore e in pace mi addormento.." },
+    { k: "psalmHead", num: "SALMO 4", name: "", sub: "", cite: "" },
+  ];
+  const st = migrateOreBlocks(cached, { hour: "compieta" }).find(
+    (b) => b.k === "stanza" && b.lines.some((l) => /In te confido/i.test(l)),
+  );
+  assert(st?.k === "stanza" && st.lines.length === 2, "compieta: ripara cache oppure unita");
+  assert(/^e in pace/i.test(st.lines[1] || ""), "compieta: seconda riga riparata");
 }
 
 // Responsorio breve: V. non ingloba la riga «per…» dopo «uomini»
@@ -228,6 +248,20 @@ const ant = `Dal profondo a te grido, o Signore! ${JOIN_CROSS_MARK}`;
     !/^V\.\s.*\sper rivelare l’amore/i.test(st.lines[vIdx].trim()),
     "responsorio: V. non tutto su una riga",
   );
+}
+
+// Lodi: antifona ripetuta dopo il salmo (non solo apertura)
+{
+  const raw: OreBlock[] = [
+    { k: "rubric", lab: "1 ant.", text: "Prima antifona." },
+    { k: "psalmHead", num: "SALMO 1", name: "", sub: "", cite: "" },
+    { k: "stanza", lines: ["verso * uno"] },
+    { k: "rubric", lab: "1 ant.", text: "Prima antifona." },
+    { k: "rubric", lab: "2 ant.", text: "Seconda antifona." },
+  ];
+  const out = migrateOreBlocks(raw, { hour: "lodi" });
+  const one = out.filter((b) => b.k === "rubric" && /1 ant\./i.test(b.lab));
+  assert(one.length === 2, "lodi: due ripetizioni 1 ant.");
 }
 
 // Cantico «Cfr. Col …»: cite staccata, tematica in name (CEI lo_rosso → oro)

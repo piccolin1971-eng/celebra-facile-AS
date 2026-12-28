@@ -1598,7 +1598,8 @@ function rebuildPreces(grabbed: OreBlock[]): OreBlock[] | null {
 }
 
 function normalizeOrElseText(t: string): string {
-  const s = t.replace(/\s+/g, " ").trim() || "Oppure";
+  const s = t.replace(/\s+/g, " ").trim();
+  if (!s || /^Oppure\s*:?\s*$/i.test(s)) return "Oppure:";
   return /:$/.test(s) ? s : `${s}:`;
 }
 
@@ -2385,35 +2386,76 @@ function normalizeReadingHeads(blocks: OreBlock[]): OreBlock[] {
   return out;
 }
 
-function salmodiaAntKey(b: OreBlock): string | null {
-  if (b.k !== "rubric" || !/^\d+\s*ant\./i.test(b.lab)) return null;
-  return `${b.lab.replace(/\s+/g, " ").trim()}|${(b.text || "").replace(/\s+/g, " ").trim()}`;
+/** Ripara cache vecchia: «In te confido, Signore e in pace…» → due righe CEI. */
+function expandMergedOrElseAltLines(lines: string[]): string[] {
+  if (lines.length !== 1) return lines;
+  const t = lines[0].replace(/\s+/g, " ").replace(/\.+$/g, "").trim();
+  const m = t.match(/^(.+?,\s*Signore)\s+e\s+(.+)$/i);
+  if (!m) return lines;
+  const tail = m[2].trim().replace(/\.+$/g, "");
+  return [`${m[1].trim()},`, `e ${tail}.`];
 }
 
-/** «Oppure:» + due righe CEI in prose → una sola frase (antifona alternativa). */
-function mergeOrElseAntiphonAlt(blocks: OreBlock[]): OreBlock[] {
+function repairOrElseAltLayout(blocks: OreBlock[]): OreBlock[] {
+  const out: OreBlock[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    const prev = out[out.length - 1];
+    const afterOrElse = prev?.k === "omit" && isOrElseRubric(prev.text);
+    if (afterOrElse && b.k === "stanza") {
+      const lines = expandMergedOrElseAltLines(b.lines);
+      out.push({
+        ...b,
+        lines,
+        hang: lines.map((_, k) => b.hang?.[k] ?? 2),
+      });
+      continue;
+    }
+    if (afterOrElse && b.k === "prose") {
+      const expanded = expandMergedOrElseAltLines([b.text]);
+      if (expanded.length >= 2) {
+        for (const l of expanded) out.push({ k: "prose", text: l });
+        continue;
+      }
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+/** Compieta: «Oppure:» + antifona alternativa su più righe CEI → strofa (come bundled), non un’unica prosa. */
+function orElseAntiphonToStanza(blocks: OreBlock[]): OreBlock[] {
   const out: OreBlock[] = [];
   let i = 0;
   while (i < blocks.length) {
     const b = blocks[i];
     if (b.k === "omit" && isOrElseRubric(b.text)) {
-      out.push(b);
+      out.push({ ...b, text: normalizeOrElseText(b.text) });
       i += 1;
-      const parts: string[] = [];
+      const lines: string[] = [];
       while (i < blocks.length && blocks[i].k === "prose") {
         const t = blocks[i].text.trim();
         if (
           t.length > 200 ||
           /^Padre nostro\b/i.test(t) ||
           /^Si conclude con/i.test(t) ||
-          /^Ave María,?\s*gr[aá]tia plena/i.test(t)
+          /^Ave María,?\s*gr[aá]tia plena/i.test(t) ||
+          /^[1-3]\s*ant\./i.test(t)
         )
           break;
-        parts.push(t.replace(/,\s*$/, ""));
+        if (lines.length && /[*†]/.test(t)) break;
+        lines.push(t);
         i += 1;
       }
-      if (parts.length) {
-        out.push({ k: "prose", text: `${parts.join(" ").replace(/\s+/g, " ").trim()}.` });
+      const expanded = expandMergedOrElseAltLines(lines);
+      if (expanded.length > 0 && expanded.length <= 4 && expanded.every((l) => !/[*†]/.test(l))) {
+        out.push({
+          k: "stanza",
+          lines: expanded,
+          hang: expanded.map(() => 2),
+        });
+      } else {
+        for (const l of lines) out.push({ k: "prose", text: l });
       }
       continue;
     }
@@ -2423,62 +2465,27 @@ function mergeOrElseAntiphonAlt(blocks: OreBlock[]): OreBlock[] {
   return out;
 }
 
-/** Antifona ripetuta dopo il salmo (chiusura CEI) prima della successiva: non ripeterla in app. */
-function collapseClosingSalmodiaAntiphon(blocks: OreBlock[]): OreBlock[] {
-  const skipIdx = new Set<number>();
-  for (let i = 0; i < blocks.length; i++) {
-    if (skipIdx.has(i)) continue;
-    const key = salmodiaAntKey(blocks[i]);
-    if (!key || !blocks[i].text) continue;
-    let psalmHeadSeen = false;
-    let stanzasAfterHead = false;
-    for (let j = i + 1; j < blocks.length; j++) {
-      const b = blocks[j];
-      if (b.k === "psalmHead") {
-        psalmHeadSeen = true;
-        stanzasAfterHead = false;
-        continue;
-      }
-      if (psalmHeadSeen && b.k === "stanza") {
-        stanzasAfterHead = true;
-        continue;
-      }
-      const k2 = salmodiaAntKey(b);
-      if (k2 === key && stanzasAfterHead) {
-        let end = j + 1;
-        if (end < blocks.length && blocks[end].k === "omit" && isOrElseRubric(blocks[end].text)) {
-          end += 1;
-          while (end < blocks.length && blocks[end].k === "prose") {
-            const t = blocks[end].text.trim();
-            if (t.length > 200) break;
-            end += 1;
-          }
-        }
-        for (let s = j; s < end; s++) skipIdx.add(s);
-        break;
-      }
-      if (k2 && k2 !== key) break;
-      if (b.k === "title" && !/^\d+\s*ant\./i.test(b.text)) break;
-    }
-  }
-  return blocks.filter((_, idx) => !skipIdx.has(idx));
+function applyHourSalmodiaNormalize(
+  blocks: OreBlock[],
+  hour: OreHourId | MediaId | undefined,
+): OreBlock[] {
+  if (hour !== "compieta") return blocks;
+  const salmodia = orElseAntiphonToStanza(repairOrElseAltLayout(blocks));
+  return repairComplineMarianSection(salmodia);
 }
 
-function normalizeComplineSalmodia(blocks: OreBlock[]): OreBlock[] {
-  return repairComplineMarianSection(collapseClosingSalmodiaAntiphon(mergeOrElseAntiphonAlt(blocks)));
-}
+export type MigrateOreBlocksOptions = { hour?: OreHourId | MediaId };
 
-/** Riesegue la normalizzazione letture Ufficio (cache salvata prima dei blocchi readHead). */
-export function migrateOreBlocks(blocks: OreBlock[]): OreBlock[] {
+/** Riesegue normalizzazioni su cache / bundle (letture Ufficio, responsorio, Compieta, …). */
+export function migrateOreBlocks(blocks: OreBlock[], opts?: MigrateOreBlocksOptions): OreBlock[] {
   const base = mergeResponsoryColumnWraps(repositionPatristicThemeSub(blocks.slice()));
+  const salmodia = applyHourSalmodiaNormalize(base, opts?.hour);
   return normalizeSectionTitles(
     ensureBenediciteNoGloriaRubric(
       reorderReadingHeads(
         splitEmbeddedReadingRefs(
           splitEmbeddedReadingEditions(
-            normalizeReadingHeads(
-              applyTonePhrases(normalizeComplineSalmodia(base)),
-            ),
+            normalizeReadingHeads(applyTonePhrases(salmodia)),
           ),
         ),
       ),
@@ -2981,7 +2988,9 @@ export function parseHourHtml(html: string, hour: OreHourId | MediaId, dateISO?:
                 applyBundledGospelCanticles(
                   dropRepeatedPsalmCaption(
                     enrichPsalmHeads(
-                      normalizeIntroVrStanzas(migrateOreBlocks(repositionPatristicThemeSub(clean))),
+                      normalizeIntroVrStanzas(
+                        migrateOreBlocks(repositionPatristicThemeSub(clean), { hour }),
+                      ),
                     ),
                   ),
                 ),
