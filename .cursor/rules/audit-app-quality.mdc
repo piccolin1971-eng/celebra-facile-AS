@@ -1,0 +1,30 @@
+---
+description: Richiesta «audit» / «verifica» qualità app — chiedere IA aggiuntive e usare audit master
+alwaysApply: true
+---
+
+# Audit qualità Celebra (`yarn audit:app`)
+
+Quando l’utente chiede un **audit**, **verifica** ampia, controllo CEI/impaginazione su un periodo, o simili su **celebra-facile-AS**:
+
+## Prima di eseguire
+
+1. **Chiedi sempre** (una volta per richiesta): «Vuoi che mi avvalga anche di **altre IA** in parallelo per un controllo su più fronti (Ore, Messa, web/temi, revisione incrociata)?»  
+   - Se **sì**: avvia almeno **2 subagent** con modelli diversi su parti distinte, poi unifica risultati nel report.  
+   - Se **no**: esegui l’audit master e eventuali fix con un solo agente.
+
+2. **Parametri** (se non specificati): chiedi o proponi **data inizio** e **giorni** (default **7** da oggi). Opzionale: `--scope=ore,messa,static,web`.
+
+3. **Web (Playwright):** per `--scope` che include `web`, serve `yarn web` su `http://localhost:8081` oppure lo script segnala `WEB_SERVER_DOWN`.
+
+## Esecuzione
+
+- Comando: `cd frontend && yarn audit:app [YYYY-MM-DD] [giorni]`  
+  Opzioni: `--json=path`, `--verbose`, `--web=http://localhost:8081`, `--scope=...`
+
+## Report all’utente
+
+- Mostra **solo errori** (e skip CEI/playwright se rilevanti), non elenchi di OK.  
+- Raggruppa per data / ambito; codici stabili (`ANT_COUNT_MISMATCH`, `GLORIA_ASSENTE`, …).
+
+Non sostituire l’audit con audit vecchi sparsi salvo richiesta esplicita di un solo script legacy.

@@ -16,6 +16,9 @@
     "check:ore-publish": "npx tsx scripts/check-ore-publish.ts",
     "audit:dn3-lodi": "npx tsx scripts/audit-dn3-lodi-cei.ts",
     "audit:ore-nov-natale": "npx tsx scripts/audit-ore-advent-natale.ts",
+    "audit:app": "npx tsx --require ./scripts/_rn-mock.cjs scripts/audit-app-quality.ts",
+    "audit:app:ore-messa": "npx tsx --require ./scripts/_rn-mock.cjs scripts/audit-app-quality.ts --scope=ore,messa",
+    "audit:app:static-web": "npx tsx --require ./scripts/_rn-mock.cjs scripts/audit-app-quality.ts --scope=static,web",
     "test:parsers": "npx tsx scripts/test-ore-parsers.ts"
   },
   "dependencies": {
