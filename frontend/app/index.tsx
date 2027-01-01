@@ -7,6 +7,8 @@ import { useSettings, themeMuteFillRatio, type ThemeMode } from "../src/Settings
 import {
   getUiChrome,
   uiDayChipStyle,
+  uiDaySelectionHaloWidth,
+  uiDaySelectionOuterRadius,
   uiFilledLabelStyle,
   uiFlagButtonStyle,
   uiOutlineActionStyle,
@@ -1758,7 +1760,7 @@ const makeStyles = (colors: any, fontSize: number, iconBtnSize: number, chrome: 
     dayButtonOuter: {
       position: "relative",
       alignSelf: "stretch",
-      borderRadius: chrome.dayOuterRadius,
+      borderRadius: uiDaySelectionOuterRadius(chrome),
       padding: 5,
     },
     dayButtonOuterActive: Platform.select({
@@ -1768,11 +1770,16 @@ const makeStyles = (colors: any, fontSize: number, iconBtnSize: number, chrome: 
           "0 0 0 3px rgba(77, 168, 218, 0.95), 0 0 8px 3px rgba(77, 168, 218, 0.55), 0 0 16px 6px rgba(77, 168, 218, 0.22)",
       },
       default: {
-        shadowColor: ORE_BLUE,
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.9,
-        shadowRadius: 8,
-        elevation: 8,
+        zIndex: 2,
+        ...(chrome.dayHaloBorder > 0
+          ? {
+              shadowColor: ORE_BLUE,
+              shadowOffset: { width: 0, height: 0 },
+              shadowOpacity: 0.9,
+              shadowRadius: 8,
+              elevation: 8,
+            }
+          : {}),
       },
     }),
     dayHaloNear: {
@@ -1781,8 +1788,8 @@ const makeStyles = (colors: any, fontSize: number, iconBtnSize: number, chrome: 
       right: 0,
       bottom: 0,
       left: 0,
-      borderRadius: chrome.dayOuterRadius,
-      borderWidth: chrome.dayHaloBorder,
+      borderRadius: uiDaySelectionOuterRadius(chrome),
+      borderWidth: uiDaySelectionHaloWidth(chrome),
       borderColor: ORE_BLUE,
     },
     dayButton: {

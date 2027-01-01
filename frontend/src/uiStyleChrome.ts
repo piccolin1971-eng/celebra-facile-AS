@@ -241,6 +241,16 @@ export function uiAccentButtonStyle(
   };
 }
 
+/** Alone / sottolineatura blu del giorno selezionato in Home (anche se l’aspetto azzera dayHaloBorder). */
+export function uiDaySelectionHaloWidth(chrome: UiChrome): number {
+  return Math.max(chrome.dayHaloBorder, 3);
+}
+
+export function uiDaySelectionOuterRadius(chrome: UiChrome): number {
+  const r = Math.max(chrome.dayOuterRadius, chrome.dayRadius);
+  return r > 0 ? r : 4;
+}
+
 export function uiDayChipStyle(chrome: UiChrome, accent: string, isToday: boolean): ViewStyle {
   if (chrome.mode === "pieni") {
     return {
